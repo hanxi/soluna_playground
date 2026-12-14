@@ -6,7 +6,7 @@ local sfont = require "soluna.font"
 
 return function(args)
 	soluna.set_window_title "Component Showcase"
-	icon.init "asset/icons.dl"
+	icon.init "asset/icons"
 
 	local view = require "core.view".new {
 		w = args.width,

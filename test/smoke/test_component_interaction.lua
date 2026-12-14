@@ -19,7 +19,7 @@ local function click(view, x, y)
 end
 
 function M.run(args)
-	icon.init "asset/icons.dl"
+	icon.init "asset/icons"
 
 	local view = view_module.new {
 		width = 400,

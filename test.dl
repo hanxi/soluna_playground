@@ -3,6 +3,8 @@ width : 1200
 height : 800
 high_dpi : true
 window_title : "View Tests"
+enable_dragndrop : true
+clipboard_size : 0x10000
 background : 0xfff3f4f6
 extlua_entry : playground_init
 extlua_preload : playground

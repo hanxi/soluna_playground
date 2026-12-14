@@ -1,6 +1,8 @@
 @vs vs
 layout(binding=0) uniform vs_params {
-	vec2 framesize;
+	// the engine uploads 8 floats for the shared vertex uniform
+	vec4 framesize;
+	vec4 pad;
 };
 
 in vec4 rect;
@@ -19,8 +21,7 @@ void main() {
 	vec2 corner = vec2(float(gl_VertexIndex & 1), float(gl_VertexIndex >> 1));
 	vec2 local = corner * rect.zw;
 	vec2 pos = rect.xy + local;
-	vec2 clip = pos * framesize;
-	gl_Position = vec4(clip.x - 1.0, clip.y + 1.0, 0.0, 1.0);
+	gl_Position = vec4(pos * framesize.xy + framesize.zw, 0.0, 1.0);
 	local_pos = local;
 	rect_size = rect.zw;
 	radius = shape.x;

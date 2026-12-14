@@ -115,7 +115,7 @@ end
 ---@param args table
 ---@param width number
 function M.run(args)
-	icon.init "asset/icons.dl"
+	icon.init "asset/icons"
 
 	assert_select_large_clickable(args, args.width)
 	assert_select_closes_after_other_card_click(args, args.width)

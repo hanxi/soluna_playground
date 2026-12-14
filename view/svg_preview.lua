@@ -1,0 +1,351 @@
+-- SVG inspector: every entry is drawn from tessellated path geometry with a
+-- layer scale, so the -/+ buttons zoom into the artwork itself. A bitmap atlas
+-- turns into mush at 512px, these outlines stay sharp.
+--
+-- Two groups are listed: the ui icon set (asset/icons) and any extra vector
+-- resource dropped into asset/svg.
+
+local view = require "core.view"
+local icon = require "icon"
+local svgasset = require "svgasset"
+local matquad = require "soluna.material.quad"
+local matshape = require "soluna.material.shape"
+
+local args = ...
+
+local PAGE_BG <const> = 0xfff3f4f6
+local PANEL_BG <const> = 0xffffffff
+local TEXT <const> = 0xff111827
+local MUTED <const> = 0xff6b7280
+local GRID <const> = 0xffeef2f7
+local ACCENT <const> = 0xff2563eb
+
+-- layout metrics, kept in one place because the zoom ladder has to know the
+-- stage size before the stage itself is rendered
+local PADDING <const> = 24
+local GAP <const> = 16
+local HEADER_H <const> = 40
+local FOOTER_H <const> = 96
+local PICKER_W <const> = 176
+
+local ZOOM_SIZES <const> = { 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768 }
+local STRIP_SIZES <const> = { 12, 16, 20, 24, 32, 40, 48, 64, 96 }
+
+local TILE <const> = 32
+local tile_light = matquad.quad(TILE, TILE, 0xfffbfdff)
+local tile_dark = matquad.quad(TILE, TILE, GRID)
+
+local function stage_size(width, height)
+	local w = width - PADDING * 2 - PICKER_W - GAP
+	local h = height - PADDING * 2 - HEADER_H - FOOTER_H - GAP * 2
+	return math.max(w, 1), math.max(h, 1)
+end
+
+-- largest artwork pixel size that still fits the stage
+local function stage_cap(width, height)
+	local w, h = stage_size(width, height)
+	return math.max(ZOOM_SIZES[1], math.floor(math.min(w, h) * 0.95))
+end
+
+local function max_level(cap)
+	local index = 1
+	for i = 1, #ZOOM_SIZES do
+		if ZOOM_SIZES[i] <= cap then
+			index = i
+		end
+	end
+	return index
+end
+
+-- tag:name -> item, plus the order the pickers list them in
+local catalog = {}
+local entries = {}
+
+local function add_group(tag, title, names, get)
+	for i = 1, #names do
+		local name = names[i]
+		local item = get(name)
+		item.key = tag .. ":" .. name
+		item.label = name
+		item.group = title
+		-- only the icon set is guaranteed to be a square 24px glyph
+		item.icon_name = tag == "icon" and name or nil
+		catalog[item.key] = item
+		entries[#entries + 1] = item.key
+	end
+end
+
+-- the app already ran `icon.init`, so the icon shapes are loaded once
+add_group("icon", "icons", icon.list(), icon.get)
+do
+	local names, items = svgasset.load "asset/svg"
+	add_group("asset", "svg assets", names, function(name)
+		return items[name]
+	end)
+end
+
+local initial_cap = stage_cap(args.width or 1200, args.height or 800)
+local level = view.value(max_level(initial_cap))
+local selected = view.value(entries[1])
+local status = view.value "Paste (Ctrl+V) some svg text, or drop a .svg file here."
+
+-- refreshed on every render, the buttons only need it once they are clicked
+local current_cap = initial_cap
+
+local function set_level(index)
+	local limit = max_level(current_cap)
+	if index < 1 then
+		index = 1
+	elseif index > limit then
+		index = limit
+	end
+	if index ~= level() then
+		level(index)
+	end
+end
+
+local input_n = 0
+
+-- compile svg text from the outside world (clipboard paste, dropped file)
+local function add_input(name, text)
+	if type(text) ~= "string" or #text == 0 then
+		status(("%s: empty input, nothing to compile"):format(name))
+		return
+	end
+	local ok, item = pcall(svgasset.load_string, text, name)
+	if not ok or item == nil then
+		status(("%s is not a svg: %s"):format(name, ok and "no path found" or tostring(item)))
+		return
+	end
+	input_n = input_n + 1
+	item.key = "input:" .. input_n
+	item.label = name
+	item.group = "input"
+	catalog[item.key] = item
+	entries[#entries + 1] = item.key
+	status(("%s: %d part(s), %d x %d"):format(name, #item.ids, math.floor(item.width + 0.5), math.floor(item.height + 0.5)))
+	selected(item.key)
+end
+
+-- the owner of the zoom state is this component, the app only forwards intent
+if args.controls then
+	args.controls.scroll = function(dy)
+		set_level(level() + (dy > 0 and 1 or -1))
+	end
+	args.controls.add_svg = add_input
+end
+
+local function draw_checkerboard(width, height)
+	local y = 0
+	local row = 0
+	while y < height do
+		local x = row % 2 == 0 and 0 or TILE
+		while x < width do
+			view.batch:add(tile_light, x, y)
+			if x + TILE < width then
+				view.batch:add(tile_dark, x + TILE, y)
+			end
+			x = x + TILE * 2
+		end
+		y = y + TILE
+		row = row + 1
+	end
+end
+
+---@param item table
+---@param scale number
+---@param cx number
+---@param cy number
+---@param color integer
+local function draw_art(item, scale, cx, cy, color)
+	view.batch:layer(scale, 0, cx, cy)
+	for i = 1, #item.ids do
+		view.batch:add(matshape.shape(item.ids[i], color), -item.cx, -item.cy)
+	end
+	view.batch:layer()
+end
+
+return function()
+	local key = selected()
+	local item = assert(catalog[key], "missing svg asset " .. tostring(key))
+	local cap = stage_cap(args.width or 1200, args.height or 800)
+	current_cap = cap
+	local index = math.min(level(), max_level(cap))
+	local px = ZOOM_SIZES[index]
+
+	view.vbox({
+		width = "100%",
+		height = "100%",
+		background = PAGE_BG,
+		padding = PADDING,
+		gap = GAP,
+	}, function()
+		-- header
+		view.hbox({
+			width = "100%",
+			height = HEADER_H,
+			gap = 12,
+			alignItems = "center",
+		}, function()
+			view.text("SVG resources", {
+				flex = 1,
+				height = "100%",
+				size = 26,
+				color = TEXT,
+				align = "LV",
+			})
+			view.text(("%s  %.0f x %.0f  %d px"):format(item.label, item.width, item.height, px), {
+				width = 320,
+				height = "100%",
+				size = 15,
+				color = ACCENT,
+				align = "RV",
+			})
+			view.mount("view/button", {
+				label = "-",
+				width = 44,
+				height = 34,
+				text_size = 18,
+				on_click = function()
+					set_level(level() - 1)
+				end,
+			})
+			view.mount("view/button", {
+				label = "fit",
+				width = 52,
+				height = 34,
+				text_size = 15,
+				on_click = function()
+					set_level(max_level(current_cap))
+				end,
+			})
+			view.mount("view/button", {
+				label = "+",
+				width = 44,
+				height = 34,
+				text_size = 18,
+				background = ACCENT,
+				hover_background = 0xff1d4ed8,
+				pressed_background = 0xff1e40af,
+				text_color = 0xffffffff,
+				on_click = function()
+					set_level(level() + 1)
+				end,
+			})
+		end)
+
+		-- pickers + stage
+		view.hbox({
+			width = "100%",
+			flex = 1,
+			gap = GAP,
+		}, function()
+			view.vbox({
+				width = PICKER_W,
+				height = "100%",
+				gap = 6,
+			}, function()
+				local group
+				for i = 1, #entries do
+					local entry = assert(catalog[entries[i]])
+					if entry.group ~= group then
+						group = entry.group
+						view.text(group, {
+							width = "100%",
+							height = 18,
+							size = 12,
+							color = MUTED,
+							align = "LV",
+						})
+					end
+					local active = entry.key == key
+					view.mount("view/button", {
+						key = entry.key,
+						label = entry.label,
+						icon = entry.icon_name,
+						icon_size = 18,
+						width = "100%",
+						height = 36,
+						background = active and 0xffdbeafe or 0xffffffff,
+						hover_background = 0xffeff6ff,
+						pressed_background = 0xffbfdbfe,
+						text_color = active and ACCENT or TEXT,
+						on_click = function()
+							selected(entry.key)
+						end,
+					})
+				end
+			end)
+			view.box({
+				flex = 1,
+				height = "100%",
+			}, function()
+				view.mount("view/surface", {
+					position = "absolute",
+					left = 0,
+					top = 0,
+					width = "100%",
+					height = "100%",
+					fill = PANEL_BG,
+					radius = 12,
+				})
+				view.canvas({
+					width = "100%",
+					height = "100%",
+				}, function(width, height)
+					if width <= 0 or height <= 0 then
+						return
+					end
+					draw_checkerboard(width, height)
+					draw_art(item, px / item.size, width * 0.5, height * 0.5, 0xff0f172a)
+				end)
+			end)
+		end)
+
+		-- the same artwork at fixed sizes
+		view.hbox({
+			width = "100%",
+			height = FOOTER_H,
+			gap = 20,
+			alignItems = "center",
+		}, function()
+			for i = 1, #STRIP_SIZES do
+				local size = STRIP_SIZES[i]
+				view.canvas({
+					key = size,
+					width = size,
+					height = size,
+				}, function(width, height)
+					draw_art(item, width / item.size, width * 0.5, height * 0.5, TEXT)
+				end)
+			end
+			view.vbox({
+				flex = 1,
+				height = "100%",
+				justify = "center",
+			}, function()
+				view.text(status(), {
+					width = "100%",
+					height = 22,
+					size = 14,
+					color = ACCENT,
+					align = "LV",
+				})
+				view.text(("%s: %d part(s), tessellated once and kept in the shape bank."):format(item.label, #item.ids), {
+					width = "100%",
+					height = 22,
+					size = 14,
+					color = MUTED,
+					align = "LV",
+				})
+				view.text("Zoom with the buttons or the mouse wheel, the edges stay 1px smooth.", {
+					width = "100%",
+					height = 22,
+					size = 14,
+					color = MUTED,
+					align = "LV",
+				})
+			end)
+		end)
+	end)
+end
