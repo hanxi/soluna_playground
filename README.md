@@ -88,7 +88,7 @@ tools/                  打包（package_release.py）、Web 组装（prepare_we
   `python3 tools/package_release.py desktop <linux|macos|windows> <输出文件>`。
   Windows 需要 MSVC 与 `-compiler msvc -crt static`（见 `.github/workflows/nightly.yml`）。
 - **Web(wasm)**：`make web-dist` 用 Docker 构建整站到 `website/dist`（官网在 `/`，
-  试玩在 `/play/`）；已有 emcc 环境时可用 `make web-ext` 只跑 side module 与静态壳组装。
+  试玩在 `/play/`）；已有 emcc 环境时可用 `make web-ext` 本地构建运行时、扩展和静态壳。
   试玩页需要 COOP/COEP 响应头（pthread / SharedArrayBuffer），Cloudflare 用根目录
   `_headers`，离线包里的 `serve.py` 会在响应里加上。
 - **Android**：`make android`（需要 `ANDROID_SDK_ROOT`、NDK 28.2.13676358、platform 35、

@@ -2,8 +2,8 @@
 #
 # 五段式：
 #   toolchain      emscripten/emsdk 4.0.17（与 soluna 引擎 CI 同版本）+ 构建工具
-#   runtime        native + emcc 编出 soluna.js / soluna.wasm / lua.*（只依赖 soluna/）
 #   side           extlua side module：round rect 材质 + soluna-vg/svg → bin/wasm/playground.wasm
+#   runtime        native + emcc 编出 soluna.js / soluna.wasm，保留 side module 需要的符号
 #   site           静态壳 + 运行时 + 游戏文件 → platform/web/dist（试玩页面）
 #   official-site  官网 + play/ → /out，_headers 的规则改写到 /play 前缀
 #   web-dist       scratch 导出整站，供 Cloudflare Workers 发布
@@ -56,43 +56,47 @@ RUN set -eu; \
         rm -f /tmp/port-probe.o; \
         test -d /emsdk/upstream/emscripten/cache/ports/emdawnwebgpu
 
-# ---- wasm 运行时：只依赖 soluna/ ----
-FROM toolchain AS runtime
+# ---- 两个 wasm 模块共用的引擎源码 ----
+FROM toolchain AS engine-source
 COPY soluna ./soluna
-COPY tools/patch_wasm_glue.sh tools/patch_wasm_glue.sh
 
 # 宿主是 submodule 检出时 .git 是指向 .git/modules/… 的文件，构建上下文里没有那个目录，
 # luamake 的 git 调用会 fatal。统一删掉。
 RUN find . -name .git -prune -exec rm -rf {} +
 RUN test -f soluna/3rd/lua/lua.h -a -f soluna/bin/luamake-bin/bin/linux/luamake \
         || { echo "soluna/ 子模块未检出：先跑 make setup" >&2; exit 1; }
-
-# 与 soluna 的 CI 同样的顺序：先编一版 native soluna（只为得到 bin/linux/release/lua，
-# emcc 构建跑 lua2c 时要 spawn 它），再跑 -compiler emcc。
 RUN chmod +x soluna/bin/luamake-bin/bin/linux/luamake \
-        soluna/bin/sokol-tools-bin/bin/linux/sokol-shdc \
-        && cd soluna \
-        && ./bin/luamake-bin/bin/linux/luamake -mode release soluna
-RUN cd /src/soluna \
-        && ./bin/luamake-bin/bin/linux/luamake -mode release -compiler emcc
-
-# 收集运行时并修 emcc 4.x 胶水里的 setBindGroup（不修浏览器里必崩）
-RUN set -eu; \
-        test -f soluna/bin/emcc/release/soluna.wasm; \
-        mkdir -p /out/runtime; \
-        cp soluna/bin/emcc/release/* /out/runtime/; \
-        sh tools/patch_wasm_glue.sh /out/runtime/soluna.js
+        soluna/bin/sokol-tools-bin/bin/linux/sokol-shdc
 
 # ---- extlua side module：材质 + vg/svg → bin/wasm/playground.wasm ----
-FROM runtime AS side
+FROM engine-source AS side
 COPY make.lua ./make.lua
 COPY src ./src
 COPY 3rd/soluna-vg ./3rd/soluna-vg
 COPY 3rd/soluna-svg ./3rd/soluna-svg
 RUN find 3rd -name .git -prune -exec rm -rf {} +
-RUN cd /src \
-        && ./soluna/bin/luamake-bin/bin/linux/luamake -mode release -compiler emcc \
+RUN ./soluna/bin/luamake-bin/bin/linux/luamake -mode release -compiler emcc \
         && test -f bin/wasm/playground.wasm
+
+# ---- wasm 运行时 ----
+FROM engine-source AS runtime
+# 与 soluna 的 CI 同样的顺序：先编一版 native soluna（只为得到 bin/linux/release/lua，
+# emcc 构建跑 lua2c 时要 spawn 它），再跑 -compiler emcc。
+RUN cd soluna && ./bin/luamake-bin/bin/linux/luamake -mode release soluna
+COPY patches/soluna/0007-wasm-side-module.patch /tmp/wasm-side-module.patch
+RUN git -C soluna apply /tmp/wasm-side-module.patch
+COPY --from=side /src/bin/wasm/playground.wasm /src/bin/wasm/playground.wasm
+RUN cd /src/soluna \
+        && SOLUNA_WASM_SIDE_MODULE=/src/bin/wasm/playground.wasm \
+        ./bin/luamake-bin/bin/linux/luamake -mode release -compiler emcc
+
+# 收集运行时并修 emcc 4.x 胶水里的 setBindGroup（不修浏览器里必崩）
+COPY tools/patch_wasm_glue.sh tools/patch_wasm_glue.sh
+RUN set -eu; \
+        test -f soluna/bin/emcc/release/soluna.wasm; \
+        mkdir -p /out/runtime; \
+        cp soluna/bin/emcc/release/* /out/runtime/; \
+        sh tools/patch_wasm_glue.sh /out/runtime/soluna.js
 
 # ---- 静态试玩壳：platform/web/dist ----
 FROM toolchain AS site

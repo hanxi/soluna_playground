@@ -2,6 +2,7 @@
 """Assemble the static Web build: shell + wasm runtime + game files + manifest."""
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -42,17 +43,21 @@ def main():
     shutil.copy2(package_release.BRANDING / "icon.svg", out / "icon.svg")
     shutil.copy2(package_release.BRANDING / "icon-192.png", out / "icon-192.png")
 
-    runtime_out = out / "runtime"
-    runtime_out.mkdir()
-    runtime_names = []
-    for path in sorted(runtime_dir.iterdir()):
-        if not path.is_file() or path.suffix == ".map":
-            continue
-        shutil.copy2(path, runtime_out / path.name)
-        runtime_names.append(path.name)
+    runtime_files = sorted(path for path in runtime_dir.iterdir() if path.is_file() and path.suffix != ".map")
+    runtime_names = [path.name for path in runtime_files]
     for required in ("soluna.js", "soluna.wasm"):
         if required not in runtime_names:
             raise FileNotFoundError(f"missing runtime file: {runtime_dir / required}")
+
+    digest = hashlib.sha256()
+    for path in runtime_files:
+        digest.update(path.name.encode() + b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    runtime_path = f"runtime/{digest.hexdigest()[:24]}/"
+    runtime_out = out / runtime_path
+    runtime_out.mkdir(parents=True)
+    for path in runtime_files:
+        shutil.copy2(path, runtime_out / path.name)
 
     game_out = out / "game"
     game_out.mkdir()
@@ -64,6 +69,7 @@ def main():
         shutil.copy2(source, dest)
 
     manifest = {
+        "runtimePath": runtime_path,
         "runtime": runtime_names,
         "files": sorted(files.keys()),
     }

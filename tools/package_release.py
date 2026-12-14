@@ -147,7 +147,8 @@ def web(site, output):
         "play/index.html", "play/style.css", "play/main.js",
         "play/game/manifest.json",
     ]
-    required += [f"play/runtime/{name}" for name in manifest["runtime"]]
+    runtime_path = manifest.get("runtimePath", "runtime/")
+    required += [f"play/{runtime_path}{name}" for name in manifest["runtime"]]
     required += [f"play/game/{name}" for name in manifest["files"]]
     if not {"main.game", "bin/wasm/playground.wasm"} <= set(manifest["files"]):
         raise ValueError("Web manifest is missing the game entry points")

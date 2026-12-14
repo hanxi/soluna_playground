@@ -34,7 +34,7 @@ function finishLoading() {
 function fail(message) {
   console.error(message)
   loadingDone = true
-  loading.hidden = true
+  loading.remove()
   statusBox.hidden = false
   statusBox.textContent = String(message)
 }
@@ -95,7 +95,8 @@ async function main() {
   }))
 
   setProgress(total, total, '正在启动 Soluna…')
-  const runtimeUrl = new URL('runtime/soluna.js', base).href
+  const runtimeBase = new URL(manifest.runtimePath || 'runtime/', base)
+  const runtimeUrl = new URL('soluna.js', runtimeBase).href
   const runtime = await import(runtimeUrl)
   const createApp = runtime.default
   if (typeof createApp !== 'function') {
@@ -105,7 +106,6 @@ async function main() {
   canvas.tabIndex = 0
   canvas.addEventListener('pointerdown', () => canvas.focus())
 
-  const runtimeBase = new URL('runtime/', base)
   await createApp({
     arguments: ['main.game', 'cpath=/bin/wasm/?.wasm'],
     canvas,
@@ -118,7 +118,13 @@ async function main() {
         finishLoading()
       }
     },
-    printErr: (text) => console.warn('[lua]', String(text)),
+    printErr: (text) => {
+      const line = String(text)
+      console.warn('[lua]', line)
+      if (line.includes('Init fatal :')) {
+        fail(`启动失败：${line}`)
+      }
+    },
     onAbort: (reason) => fail(`运行时中止：${reason}`),
     onExit: (code) => fail(`Soluna 已退出（${code}）。刷新页面可重新开始。`),
     preRun: [
@@ -127,9 +133,6 @@ async function main() {
       },
     ],
   })
-  // createApp resolves once the runtime is up; the first frame follows right
-  // after, so do not leave the loading card covering it for long
-  window.setTimeout(finishLoading, 800)
   canvas.focus()
 }
 

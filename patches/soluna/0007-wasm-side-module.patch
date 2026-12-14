@@ -1,0 +1,19 @@
+diff --git a/make.lua b/make.lua
+--- a/make.lua
++++ b/make.lua
+@@ -137,3 +137,5 @@
++local wasm_side_module = os.getenv "SOLUNA_WASM_SIDE_MODULE" or false
++
+ lm:exe "soluna" {
+ 	deps = deps,
+ 	emcc = {
+@@ -148,6 +150,9 @@ lm:exe "soluna" {
+ 			[=[-s "PTHREAD_POOL_SIZE=Math.max(2,navigator.hardwareConcurrency)"]=],
+ 			"-s PTHREAD_POOL_SIZE_STRICT=2",
+ 			"-s MAIN_MODULE=2",
++			-- Keep the side module's imports, then let Lua load it from MEMFS.
++			wasm_side_module and "-s AUTOLOAD_DYLIBS=0",
++			wasm_side_module,
+ 			"-Wl,-u,emscripten_builtin_memalign",
+ 			"-Wl,--export=emscripten_builtin_memalign",
+ 		},

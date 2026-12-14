@@ -13,8 +13,16 @@
 `platform/android/host.c`，系统字体与手柄走无设备的默认分支，URL 打开交给 Activity。
 着色器、打包、APK 资源读取与签名都在项目侧（见 `platform/android/`）。
 
-`make engine-patches`、Android 构建与 Docker 的 wasm runtime 阶段使用同一份补丁。
+`make engine-patches` 和 Android 构建使用这份补丁。
 上游若支持独立的 Android 启动参数和 GLES 后端即可删除。
+
+## `0007-wasm-side-module`
+
+Web 版先编译 `playground.wasm`，再把它作为 Soluna 的链接输入，让 Emscripten 在
+`MAIN_MODULE=2` 下保留扩展需要的符号。libtess2 的 `setjmp` 和 `longjmp` 需要
+主模块提供 WebAssembly 异常标签。Lua 启动时仍然从 MEMFS 加载扩展。
+
+Docker Web 构建和 `make web-ext` 都会传入 `SOLUNA_WASM_SIDE_MODULE`。
 
 ## 约定
 
