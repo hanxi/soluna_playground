@@ -27,7 +27,7 @@ LICENSES = (
     ("soluna-svg.txt", "3rd/soluna-svg/LICENSE"),
     ("libtess2.txt", "3rd/soluna-vg/3rd/libtess2/LICENSE.txt"),
     ("nanosvg.txt", "3rd/soluna-svg/3rd/nanosvg/LICENSE.txt"),
-    ("SourceHanSansSC.txt", "asset/font/SourceHanSans-LICENSE.txt"),
+    ("NotoSansSC-OFL.txt", "asset/font/NotoSansSC-OFL.txt"),
 )
 
 
@@ -36,7 +36,7 @@ def licenses():
         yield ROOT / relative, f"licenses/{name}"
 
 
-def game_files(include_font=True, include_icon=True):
+def game_files(include_icon=True):
     """Map relative path -> source path for everything the Lua side loads."""
     files = {}
 
@@ -50,14 +50,13 @@ def game_files(include_font=True, include_icon=True):
     add("icon.lua")
     add("svgasset.lua")
     add("asset/font.dl")
+    add("asset/font/NotoSansSC-Regular.ttf")
     for directory in ("app", "core", "view", "material"):
         for path in sorted((ROOT / directory).rglob("*.lua")):
             files[path.relative_to(ROOT).as_posix()] = path
     for directory in ("asset/icons", "asset/svg"):
         for path in sorted((ROOT / directory).rglob("*.svg")):
             files[path.relative_to(ROOT).as_posix()] = path
-    if include_font:
-        add("asset/font/SourceHanSansSC-Regular.ttf")
     for path in sorted((ROOT / "test/feature").glob("*.lua")):
         if path.name.startswith("test_"):
             continue
@@ -75,7 +74,7 @@ def require_files(files):
 
 def desktop(platform, output):
     engine, side_names, launcher = NATIVE[platform]
-    files = game_files(include_font=(platform == "linux"), include_icon=True)
+    files = game_files()
     engine_platform = "msvc" if platform == "windows" else platform
     files[engine] = ROOT / "soluna/bin" / engine_platform / "release" / engine
     for name in side_names:
@@ -117,7 +116,7 @@ def desktop(platform, output):
 
 
 def android_assets(output):
-    files = game_files(include_font=True, include_icon=False)
+    files = game_files(include_icon=False)
     require_files(files)
     # Soluna reads the game with plain relative paths, so the files sit at the
     # APK root; manifest, DEX and native libraries keep their standard places.

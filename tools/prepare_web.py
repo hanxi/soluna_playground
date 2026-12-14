@@ -56,7 +56,7 @@ def main():
 
     game_out = out / "game"
     game_out.mkdir()
-    files = package_release.game_files(include_font=True, include_icon=False)
+    files = package_release.game_files(include_icon=False)
     files["bin/wasm/playground.wasm"] = args.wasm
     for relative, source in sorted(files.items()):
         dest = game_out / relative

@@ -111,3 +111,8 @@ Nightly 工作流（`.github/workflows/nightly.yml`）每天北京时间 08:17 �
 ## License
 
 [Apache-2.0](./LICENSE)（引擎 Soluna、soluna-vg、soluna-svg 为 MIT）。
+
+各平台的游戏界面共用 [Noto Sans SC Regular](./asset/font/NotoSansSC-Regular.ttf)。
+字体文件原样取自 [pvz-online 的字体目录](https://github.com/hanxi/pvz-online/tree/f8455cce45bb727a12eeb72a17e88b315b7721ed/assets/fonts)，
+按 SIL Open Font License 1.1 分发。[版权声明和完整授权](./asset/font/NotoSansSC-OFL.txt)
+也随桌面包、Android APK、离线 Web 包和在线站点提供。

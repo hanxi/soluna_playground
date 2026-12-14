@@ -1,17 +1,2 @@
-fonts :
-	macos :
-		system : "Yuanti SC"
-	windows :
-		system : "Microsoft YaHei"
-	linux :
-		file :
-			path : "asset/font/SourceHanSansSC-Regular.ttf"
-			family : "Source Han Sans SC"
-	android :
-		file :
-			path : "asset/font/SourceHanSansSC-Regular.ttf"
-			family : "Source Han Sans SC"
-	wasm :
-		file :
-			path : "asset/font/SourceHanSansSC-Regular.ttf"
-			family : "Source Han Sans SC"
+path : "asset/font/NotoSansSC-Regular.ttf"
+family : "Noto Sans SC"

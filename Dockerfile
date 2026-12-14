@@ -123,7 +123,7 @@ COPY 3rd/soluna-vg/LICENSE licenses/soluna-vg.txt
 COPY 3rd/soluna-svg/LICENSE licenses/soluna-svg.txt
 COPY 3rd/soluna-vg/3rd/libtess2/LICENSE.txt licenses/libtess2.txt
 COPY 3rd/soluna-svg/3rd/nanosvg/LICENSE.txt licenses/nanosvg.txt
-COPY asset/font/SourceHanSans-LICENSE.txt licenses/SourceHanSansSC.txt
+COPY asset/font/NotoSansSC-OFL.txt licenses/NotoSansSC-OFL.txt
 RUN sed '/^\/[^*]/s|^/|/play/|' play/_headers > _headers && unlink play/_headers
 
 FROM scratch AS web-dist
