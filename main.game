@@ -3,7 +3,7 @@ project : soluna_playground
 width : 1200
 height : 800
 high_dpi : true
-shape_vertex_max : 131072
+shape_vertex_max : 786432
 window_title : "Soluna Playground"
 enable_dragndrop : true
 clipboard_size : 0x10000

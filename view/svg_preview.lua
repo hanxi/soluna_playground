@@ -92,6 +92,11 @@ end
 add_group("icon", "icons", icon.list(), icon.get)
 do
 	local names, items = svgasset.load "asset/svg"
+	local logo = svgasset.load_file "platform/branding/icon.svg"
+	if logo then
+		names[#names + 1] = "Soluna logo"
+		items["Soluna logo"] = logo
+	end
 	add_group("asset", "svg assets", names, function(name)
 		return items[name]
 	end)
@@ -170,11 +175,15 @@ end
 ---@param size number
 ---@param cx number
 ---@param cy number
----@param color integer
-local function draw_art(item, size, cx, cy, color)
+---@param tint integer?
+local function draw_art(item, size, cx, cy, tint)
 	view.batch:layer(size / item.size, 0, cx, cy)
 	for i = 1, #item.ids do
-		view.batch:add(matshape.shape(item.ids[i], color), -item.cx, -item.cy)
+		local color = tint or item.colors[i]
+		---@cast color integer
+		if color >> 24 ~= 0 then
+			view.batch:add(matshape.shape(item.ids[i], color), -item.cx, -item.cy)
+		end
 	end
 	view.batch:layer()
 end
@@ -313,7 +322,7 @@ return function()
 						return
 					end
 					draw_checkerboard(width, height)
-					draw_art(stage_mesh, px, width * 0.5, height * 0.5, 0xff0f172a)
+					draw_art(stage_mesh, px, width * 0.5, height * 0.5, item.icon_name and 0xff0f172a)
 				end)
 			end)
 		end)
@@ -332,7 +341,7 @@ return function()
 					width = size,
 					height = size,
 				}, function(width, height)
-					draw_art(item, width, width * 0.5, height * 0.5, TEXT)
+					draw_art(item, width, width * 0.5, height * 0.5, item.icon_name and TEXT)
 				end)
 			end
 			view.vbox({

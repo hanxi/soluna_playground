@@ -2,6 +2,7 @@ entry : test.lua
 width : 1200
 height : 800
 high_dpi : true
+shape_vertex_max : 786432
 window_title : "View Tests"
 enable_dragndrop : true
 clipboard_size : 0x10000

@@ -25,6 +25,7 @@ local M = {}
 
 ---@class SvgMesh: SvgBounds
 ---@field ids integer[]
+---@field colors integer[]
 
 ---@class SvgAsset: SvgMesh
 ---@field name string
@@ -40,21 +41,31 @@ local DEFAULT_TOLERANCE <const> = 0.25
 local used_shapes = 0
 local used_vertices = 0
 
-local function upload(parts)
+---@param mesh SvgBounds
+---@param parts table[]
+---@return SvgMesh?
+---@return string?
+local function upload(mesh, parts)
 	local vertices = 0
+	local colors = {}
 	for i = 1, #parts do
 		-- shape_geo_header starts with uint32_t version, uint32_t count.
 		local count = string.unpack("=I4", parts[i].geometry, 5)
 		vertices = vertices + count
+		-- NanoSVG packs ABGR, while the shape material expects ARGB.
+		local abgr = parts[i].color
+		colors[i] = (abgr & 0xff00ff00) | ((abgr & 0xff0000) >> 16) | ((abgr & 0xff) << 16)
 	end
 	local settings = soluna.settings()
 	if used_shapes + #parts > settings.shape_max or used_vertices + vertices > settings.shape_vertex_max then
 		return nil, "SVG geometry exceeds the available shape buffer"
 	end
-	local ids = soluna.load_shapes(parts)
+	---@cast mesh SvgMesh
+	mesh.ids = soluna.load_shapes(parts)
+	mesh.colors = colors
 	used_shapes = used_shapes + #parts
 	used_vertices = used_vertices + vertices
-	return ids
+	return mesh
 end
 
 local function union_bbox(parts)
@@ -115,19 +126,18 @@ local function build(text, name)
 		return nil
 	end
 	local parts = parts_for_size(paths, bounds.size, ICON_MESH_SIZE)
-	local item = measure(parts)
-	if not item then
+	local mesh = measure(parts)
+	if not mesh then
 		return nil
 	end
-	local ids, err = upload(parts)
-	if not ids then
+	local item, err = upload(mesh, parts)
+	if not item then
 		return nil, err
 	end
 	---@cast item SvgAsset
 	item.name = name
 	item.paths = paths
 	item.parts = #parts
-	item.ids = ids
 	return item
 end
 
@@ -144,14 +154,7 @@ function M.preview_mesh(item, size, max_size)
 	if not item.preview and not item.preview_error then
 		local parts = parts_for_size(item.paths, item.size, max_size)
 		local mesh = assert(measure(parts), "empty SVG preview mesh")
-		local ids, err = upload(parts)
-		if ids then
-			---@cast mesh SvgMesh
-			mesh.ids = ids
-			item.preview = mesh
-		else
-			item.preview_error = err
-		end
+		item.preview, item.preview_error = upload(mesh, parts)
 	end
 	return item.preview or item, item.preview_error
 end

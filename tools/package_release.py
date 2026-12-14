@@ -28,6 +28,7 @@ LICENSES = (
     ("libtess2.txt", "3rd/soluna-vg/3rd/libtess2/LICENSE.txt"),
     ("nanosvg.txt", "3rd/soluna-svg/3rd/nanosvg/LICENSE.txt"),
     ("NotoSansSC-OFL.txt", "asset/font/NotoSansSC-OFL.txt"),
+    ("Ghostscript-Tiger-AGPL-3.0.txt", "asset/svg/tiger-license.txt"),
 )
 
 
@@ -49,6 +50,7 @@ def game_files(include_icon=True):
     add("main.game")
     add("icon.lua")
     add("svgasset.lua")
+    add("platform/branding/icon.svg")
     add("asset/font.dl")
     add("asset/font/NotoSansSC-Regular.ttf")
     for directory in ("app", "core", "view", "material"):

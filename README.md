@@ -40,7 +40,9 @@ svg 文本 --ext.svg--> path 表 --ext.vg--> 三角形 --soluna.load_shapes--> s
   （按钮或鼠标滚轮）。底部 12~96 px 对照共用图标网格，大尺寸预览按最大缩放档生成
   并缓存一份更细的网格。Web 版用 4× MSAA 计算边缘覆盖，单采样目标使用
   1 物理像素的抗锯齿过渡。
-  额外把任意 `*.svg` 丢进 `asset/svg/` 也会出现在 `svg assets` 分组里。
+  `svg assets` 分组包含 `asset/svg/` 下的文件和现有的 Soluna 标志。
+  [Ghostscript Tiger SVG](https://commons.wikimedia.org/wiki/File:Ghostscript_Tiger.svg)
+  的来源和 AGPL-3.0-or-later 许可见 [tiger-license.txt](asset/svg/tiger-license.txt)。
 
 ### 临时看一段 svg（不用改代码）
 
@@ -55,8 +57,8 @@ svg 文本 --ext.svg--> path 表 --ext.vg--> 三角形 --soluna.load_shapes--> s
 两种来源最后都汇到 `svgasset.load_string(text, name)`：
 `ext.svg` 解析 → `ext.vg` 三角化 → `soluna.load_shapes` 注册形状，
 失败时只在页脚状态行报一句（例如 `clipboard is not a svg: no path found`），
-当前选中的资源保持不变。预览页统一用单色绘制几何，方便看填充规则和描边宽度，
-不还原 svg 自身的配色。
+当前选中的资源保持不变。图标用主题色绘制，其余 SVG 显示各自的填充和描边颜色。
+渐变使用解析器返回的首个色标颜色。
 
 拖放需要在设置里打开 `enable_dragndrop`（`main.game` 和 `test.dl` 都已打开），
 `clipboard_size` 决定一次能粘贴多长的文本（这里 64 KB）。Web 与 Android 上没有这两条
