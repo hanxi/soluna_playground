@@ -104,7 +104,6 @@ jobs:
       matrix:
         include:
           - {runner: ubuntu-24.04, platform: linux, arch: x64, suffix: tar.gz}
-          - {runner: macos-15, platform: macos, arch: arm64, suffix: tar.gz}
           - {runner: macos-15-intel, platform: macos, arch: x64, suffix: tar.gz}
           - {runner: windows-2025, platform: windows, arch: x64, suffix: zip}
     env:
@@ -178,6 +177,37 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  macos_arm64:
+    name: Build macOS ARM64 with runner fallback
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run the macOS ARM64 build
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/build_nightly_macos_arm64.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: playground-macos-arm64
+          path: ${{ runner.temp }}/pg-macos-arm64
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.build.outputs.run_id }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: playground-macos-arm64
+          path: ${{ runner.temp }}/pg-macos-arm64/soluna-playground-macos-arm64.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
   android:
     name: Build native Android APK
     if: github.ref == 'refs/heads/main'
@@ -227,7 +257,7 @@ jobs:
 
   release:
     name: Publish Nightly prerelease
-    needs: [web, desktop, android]
+    needs: [web, desktop, macos_arm64, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
