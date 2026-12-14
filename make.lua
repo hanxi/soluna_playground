@@ -1,15 +1,29 @@
 local lm = require "luamake"
 local platform = require "bee.platform"
 
+local function detect_emcc()
+	if lm.compiler == "emcc" then
+		return true
+	end
+	return type(lm.cc) == "string" and lm.cc:find("emcc", 1, true) ~= nil
+end
+
+local web = detect_emcc()
+lm.web = web
+
 lm.basedir = lm:path "."
-lm.bindir = "."
-lm.osbindir = "."
 lm.rootdir = lm.basedir
+lm.builddir = web and "build/wasm" or "build"
+lm.bindir = web and "bin/wasm" or "."
+lm.osbindir = web and "bin/wasm" or "."
 
 lm:conf {
 	c = "c11",
 	flags = {
 		lm.mode ~= "debug" and "-O2",
+	},
+	emcc = {
+		c = "gnu11",
 	},
 	msvc = {
 		flags = {
@@ -63,15 +77,8 @@ local shdc = shdc_paths[lm.os]:gsub("%$(%u+)", {
 	NAME = "sokol-shdc",
 })
 
-local function detect_emcc()
-	if lm.compiler == "emcc" then
-		return true
-	end
-	return type(lm.cc) == "string" and lm.cc:find("emcc", 1, true) ~= nil
-end
-
 local function shader_lang()
-	if detect_emcc() then
+	if web then
 		return "wgsl"
 	end
 	if lm.os == "windows" then
@@ -106,14 +113,14 @@ end
 
 local rounded_rect_shader = compile_shader("src/rounded_rect.glsl", "rounded_rect.glsl.h")
 
--- soluna-vg / soluna-svg live next to this repository (see ../soluna-vg).
+-- soluna-vg / soluna-svg are submodules under 3rd/.
 -- Their C sources are compiled straight into playground.dll so that
 -- `require "ext.vg"` / `require "ext.svg"` need no extra search path.
 -- NOTE: relative paths with `..` cannot be globbed, so libtess2 is listed
 -- file by file.
 local engine_dir <const> = tostring(lm.basedir)
-local vg_dir <const> = engine_dir .. "/../soluna-vg"
-local svg_dir <const> = engine_dir .. "/../soluna-svg"
+local vg_dir <const> = engine_dir .. "/3rd/soluna-vg"
+local svg_dir <const> = engine_dir .. "/3rd/soluna-svg"
 local tess_dir <const> = vg_dir .. "/3rd/libtess2/Source"
 
 lm:dll "playground" {
@@ -142,7 +149,18 @@ lm:dll "playground" {
 		"soluna/extlua",
 		vg_dir .. "/3rd/libtess2/Include",
 		svg_dir .. "/3rd/nanosvg/src",
-		"build",
+		tostring(lm.builddir),
+	},
+	emcc = {
+		flags = {
+			"-pthread",
+			"-fPIC",
+			"-fwasm-exceptions",
+		},
+		ldflags = {
+			"-pthread",
+			"-fwasm-exceptions",
+		},
 	},
 	gcc = {
 		links = {

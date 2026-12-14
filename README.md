@@ -1,8 +1,29 @@
-验证一些关于 [soluna](https://github.com/cloudwu/soluna) 的想法.
+在 [Soluna](https://github.com/cloudwu/soluna) 引擎上验证 UI/渲染想法的小型 playground：
+响应式 Lua UI 组件库、真矢量 SVG 预览、View 性能基准，同一份代码可以发布到
+Web(wasm)、Android、macOS、Windows、Linux。
 
-[core](./core) 是一些可以复用的核心库.
+- 官网与在线试玩：<https://github.com/hanxi/soluna_playground>（Nightly 构建会部署到 Cloudflare Workers）
+- 每日 Nightly 下载：<https://github.com/hanxi/soluna_playground/releases/tag/nightly>
 
 ![Component Showcase](./asset/screenshot/component_showcase.png)
+
+## 快速开始
+
+仓库用三个 submodule 固定依赖：`soluna/`（[hanxi/soluna](https://github.com/hanxi/soluna) 的
+`feature/shape-material` 分支）、`3rd/soluna-vg/`、`3rd/soluna-svg/`（各自递归带 libtess2 / nanosvg）。
+
+```sh
+git submodule update --init --recursive     # 或 make setup
+
+make run       # 编引擎 + playground.so，启动发布入口 main.game
+make test      # 跑 test.dl 的 smoke 用例
+```
+
+`main.game` 是发布入口：顶部三个标签页切换
+**Components**（`test/feature/components_showcase.lua`）、
+**SVG Preview**（`view/svg_preview.lua`）、
+**Performance**（`test/feature/performance_root.lua`），三个页面按需创建并缓存。
+`test.dl` 保留给原来的 `TEST_KIND` / `TEST_NAME` 无头用例，不受发布入口影响。
 
 ## SVG 图标与矢量预览
 
@@ -36,44 +57,57 @@ svg 文本 --ext.svg--> path 表 --ext.vg--> 三角形 --soluna.load_shapes--> s
 当前选中的资源保持不变。预览页统一用单色绘制几何，方便看填充规则和描边宽度，
 不还原 svg 自身的配色。
 
-拖放需要在设置里打开 `enable_dragndrop`（`test.dl` 已经打开），
-`clipboard_size` 决定一次能粘贴多长的文本（这里 64 KB）。
+拖放需要在设置里打开 `enable_dragndrop`（`main.game` 和 `test.dl` 都已打开），
+`clipboard_size` 决定一次能粘贴多长的文本（这里 64 KB）。Web 与 Android 上没有这两条
+事件，页面会隐藏粘贴/拖放的提示文字。
 
-运行预览页：
-
-```sh
-TEST_KIND=feature TEST_NAME=svg_preview ../../bin/linux/release/soluna test.dl
-```
-
-## 接入 [soluna-vg](https://github.com/hanxi/soluna-vg) / [soluna-svg](https://github.com/hanxi/soluna-svg)
-
-两个模块的 C 源码直接编进 `playground.so`（`make.lua` 里的 `vg_dir` / `svg_dir`），
-所以 `require "ext.vg"` / `require "ext.svg"` 不需要额外的 `package.cpath`。
-
-目录布局（`soluna` 指向引擎 checkout；`soluna-vg` / `soluna-svg` 分别是上面两个仓库的 clone）：
+## 目录结构
 
 ```
-<engine>/
-  modules/
-    soluna-vg/           shape_tess.c lvg.c + 3rd/libtess2
-    soluna-svg/          svgparse.c lsvg.c + 3rd/nanosvg
-    soluna_playground/
-      soluna -> ../..    (symlink, 也可以用 submodule)
+soluna/                 引擎 submodule（需要 patches/soluna/0006-android-native.patch 才能编 Android）
+3rd/soluna-vg/          shape_tess.c lvg.c + 3rd/libtess2
+3rd/soluna-svg/         svgparse.c lsvg.c + 3rd/nanosvg
+app/main.lua            发布入口：顶栏标签 + 页面缓存 + 输入/触摸路由
+view/ core/ material/   UI 组件、布局、图标与圆角材质
+test/feature/           三个 demo 页面（test_*.lua 是 smoke/feature 用例，不进发布包）
+platform/branding/      应用图标（icon.svg 手绘矢量 + icon-192/512.png + icon.ico）
+platform/web/           纯静态 Web 试玩壳（index.html / main.js / style.css / _headers / serve-offline.py）
+platform/android/       CMake + NativeActivity host + build.sh，NativeActivity 壳
+patches/soluna/         引擎本地补丁（Android 原生构建）
+website/                官网静态页、截图、部署与 Secrets 说明
+tools/                  打包（package_release.py）、Web 组装（prepare_web.py）、发布（publish_nightly.sh）
 ```
 
-构建：
-
-```sh
-# 1. 引擎（产出 bin/linux/release/soluna）
-cd <engine> && ./bin/luamake-bin/bin/linux/luamake -mode release soluna
-
-# 2. 本仓库（产出 playground.so，需要 C 编译器 + 引擎的 sokol-shdc）
-cd modules/soluna_playground && ../../bin/luamake-bin/bin/linux/luamake -mode release
-
-# 3. 运行（`extlua_preload` 在启动时按 cwd 找 playground.so，所以在仓库目录里跑）
-../../bin/linux/release/soluna test.dl
-```
-
-`material/rounded_rect.lua` 已经换成新的 extlua material API（`soluna.material.ext`
-+ `materialapi.h` 的 hook 表），payload 固定 12 字节，因此圆角矩形的描边颜色跟随
+`material/rounded_rect.lua` 使用新的 extlua material API（`soluna.material.ext` +
+`materialapi.h` 的 hook 表），payload 固定 12 字节，因此圆角矩形的描边颜色跟随
 填充色（`border` 只影响 `border_width`）。
+
+## 多平台构建
+
+- **桌面（Linux / macOS / Windows）**：`make engine playground` 后运行
+  `python3 tools/package_release.py desktop <linux|macos|windows> <输出文件>`。
+  Windows 需要 MSVC 与 `-compiler msvc -crt static`（见 `.github/workflows/nightly.yml`）。
+- **Web(wasm)**：`make web-dist` 用 Docker 构建整站到 `website/dist`（官网在 `/`，
+  试玩在 `/play/`）；已有 emcc 环境时可用 `make web-ext` 只跑 side module 与静态壳组装。
+  试玩页需要 COOP/COEP 响应头（pthread / SharedArrayBuffer），Cloudflare 用根目录
+  `_headers`，离线包里的 `serve.py` 会在响应里加上。
+- **Android**：`make android`（需要 `ANDROID_SDK_ROOT`、NDK 28.2.13676358、platform 35、
+  build-tools 35.0.0、JDK 17 与 Pillow）。签名相关的环境变量：
+  `PLAYGROUND_ANDROID_KEYSTORE_BASE64` / `PLAYGROUND_ANDROID_STORE_PASSWORD` /
+  `PLAYGROUND_ANDROID_KEY_PASSWORD`（别名 `playground-nightly`），未提供时退回 debug 签名。
+- **官网与部署**：`make deploy` 调用 `wrangler@4 deploy` 发布 `website/dist`；
+  GitHub Secrets / Variables 列表见 [website/README.md](./website/README.md)。
+
+Nightly 工作流（`.github/workflows/nightly.yml`）每天北京时间 08:17 从 `main` 构建全部平台，
+上传附件和 `SHA256SUMS.txt` 到固定 `nightly` 预发布，再部署官网与在线试玩。
+
+## 应用图标
+
+`platform/branding/icon.svg` 以手绘矢量复刻 [cloudwu/soluna 讨论区 #61](https://github.com/cloudwu/soluna/discussions/61)
+里 yuchanns 的银色方案（深海军蓝圆盘 + 银色月亮 + 银色鹰头/浪形剪影），再栅格化为
+`icon-192.png` / `icon-512.png` / `icon.ico` 分发给各平台；桌面窗口图标由 `app/main.lua`
+用 `soluna.set_icon` 设置，Android 用 `icon-512.png` 生成自适应图标。
+
+## License
+
+[Apache-2.0](./LICENSE)（引擎 Soluna、soluna-vg、soluna-svg 为 MIT）。

@@ -1,3 +1,9 @@
 [submodule "soluna"]
 	path = soluna
 	url = https://github.com/hanxi/soluna
+[submodule "3rd/soluna-vg"]
+	path = 3rd/soluna-vg
+	url = https://github.com/hanxi/soluna-vg
+[submodule "3rd/soluna-svg"]
+	path = 3rd/soluna-svg
+	url = https://github.com/hanxi/soluna-svg

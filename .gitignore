@@ -1,2 +1,10 @@
 build
+bin
 playground.so
+playground.dylib
+playground.dll
+platform/web/dist
+website/dist
+platform/android/keystore
+__pycache__/
+*.pyc

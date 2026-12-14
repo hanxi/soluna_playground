@@ -1,0 +1,23 @@
+entry : app/main.lua
+project : soluna_playground
+width : 1200
+height : 800
+high_dpi : true
+window_title : "Soluna Playground"
+enable_dragndrop : true
+clipboard_size : 0x10000
+background : 0xfff3f4f6
+extlua_entry : playground_init
+extlua_preload : playground
+extlua_material :
+	rounded_rect
+extlua_material_path : material/?.lua
+perf_rows : 1000
+perf_update_step : 10
+perf_parent_interval : 60
+text_sampler :
+	min_filter : linear
+	mag_filter : linear
+	wrap_u : edge
+	wrap_v : edge
+	wrap_w : edge

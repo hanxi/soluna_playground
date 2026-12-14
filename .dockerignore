@@ -1,0 +1,13 @@
+# 构建上下文只带源文件；/bin 只排除工程根的产物（soluna/bin 是预编译引擎工具，必须保留）。
+.git
+modules
+build
+/bin
+platform/web/dist
+website/dist
+platform/android/keystore
+**/__pycache__
+*.pyc
+*.log
+*.orig
+*.rej

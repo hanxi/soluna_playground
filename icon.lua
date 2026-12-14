@@ -7,9 +7,15 @@ local M = {}
 
 local icons = {}
 local names = {}
+local loaded_dir
 
 function M.init(dir)
-	names, icons = svgasset.load(dir or "asset/icons")
+	dir = dir or "asset/icons"
+	if loaded_dir == dir then
+		return
+	end
+	loaded_dir = dir
+	names, icons = svgasset.load(dir)
 end
 
 ---@param name string

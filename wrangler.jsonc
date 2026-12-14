@@ -1,0 +1,16 @@
+// Cloudflare Workers 静态资源托管（没有 Worker 脚本，只发布 assets）。
+// 部署：npx wrangler deploy（CI 由 .github/workflows/nightly.yml 用
+// CLOUDFLARE_API_TOKEN 调用；本机可先 npx wrangler@4 login 再 make deploy）。
+//
+// 站点产物由 Docker 构建生成到 website/dist（wasm、游戏文件都不在仓库内，
+// Cloudflare 自己的构建机编不出来，所以不要打开 Workers Builds 的 Git 自动构建）。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "soluna-playground",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./website/dist",
+    // 缺文件直接 404，不要回 index.html
+    "not_found_handling": "none"
+  }
+}

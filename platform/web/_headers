@@ -1,0 +1,14 @@
+# Cloudflare Workers / Pages static response headers for the playable shell.
+# The wasm runtime uses pthreads (SharedArrayBuffer): the page must be cross-origin
+# isolated or the browser refuses to start the worker threads.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
+  X-Content-Type-Options: nosniff
+
+/runtime/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/game/manifest.json
+  Cache-Control: public, max-age=0, must-revalidate

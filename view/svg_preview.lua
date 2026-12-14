@@ -6,10 +6,15 @@
 -- resource dropped into asset/svg.
 
 local view = require "core.view"
+local soluna = require "soluna"
 local icon = require "icon"
 local svgasset = require "svgasset"
 local matquad = require "soluna.material.quad"
 local matshape = require "soluna.material.shape"
+
+-- browsers and android have no native file drop path or clipboard read for this
+-- page, so the hint only names the buttons there
+local CAN_PASTE <const> = soluna.platform ~= "wasm" and soluna.platform ~= "android"
 
 local args = ...
 
@@ -87,7 +92,7 @@ end
 local initial_cap = stage_cap(args.width or 1200, args.height or 800)
 local level = view.value(max_level(initial_cap))
 local selected = view.value(entries[1])
-local status = view.value "Paste (Ctrl+V) some svg text, or drop a .svg file here."
+local status = view.value(CAN_PASTE and "Paste (Ctrl+V) some svg text, or drop a .svg file here." or "Pick a resource on the left, zoom with the buttons.")
 
 -- refreshed on every render, the buttons only need it once they are clicked
 local current_cap = initial_cap
@@ -338,7 +343,7 @@ return function()
 					color = MUTED,
 					align = "LV",
 				})
-				view.text("Zoom with the buttons or the mouse wheel, the edges stay 1px smooth.", {
+				view.text(CAN_PASTE and "Zoom with the buttons or the mouse wheel, the edges stay 1px smooth." or "Zoom with the buttons, the edges stay 1px smooth.", {
 					width = "100%",
 					height = 22,
 					size = 14,
