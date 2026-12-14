@@ -45,12 +45,12 @@ svg 文本 --ext.svg--> path 表 --ext.vg--> 三角形 --soluna.load_shapes--> s
 TEST_KIND=feature TEST_NAME=svg_preview ../../bin/linux/release/soluna test.dl
 ```
 
-## 接入 soluna-vg / soluna-svg
+## 接入 [soluna-vg](https://github.com/hanxi/soluna-vg) / [soluna-svg](https://github.com/hanxi/soluna-svg)
 
 两个模块的 C 源码直接编进 `playground.so`（`make.lua` 里的 `vg_dir` / `svg_dir`），
 所以 `require "ext.vg"` / `require "ext.svg"` 不需要额外的 `package.cpath`。
 
-目录布局（`soluna` 指向引擎 checkout）：
+目录布局（`soluna` 指向引擎 checkout；`soluna-vg` / `soluna-svg` 分别是上面两个仓库的 clone）：
 
 ```
 <engine>/
