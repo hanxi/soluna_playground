@@ -12,27 +12,65 @@ local vg = require "ext.vg"
 
 local M = {}
 
-local function union_bbox(parts)
-	local minx, miny, maxx, maxy
+---@class SvgBounds
+---@field minx number
+---@field miny number
+---@field maxx number
+---@field maxy number
+---@field width number
+---@field height number
+---@field cx number
+---@field cy number
+---@field size number
+
+---@class SvgMesh: SvgBounds
+---@field ids integer[]
+
+---@class SvgAsset: SvgMesh
+---@field name string
+---@field paths table[]
+---@field parts integer
+---@field preview SvgMesh?
+---@field preview_error string?
+
+local ICON_MESH_SIZE <const> = 96
+local CURVE_ERROR <const> = 1 / 8 -- logical pixels, at most half a physical pixel at DPR 4
+local DEFAULT_TOLERANCE <const> = 0.25
+
+local used_shapes = 0
+local used_vertices = 0
+
+local function upload(parts)
+	local vertices = 0
 	for i = 1, #parts do
+		-- shape_geo_header starts with uint32_t version, uint32_t count.
+		local count = string.unpack("=I4", parts[i].geometry, 5)
+		vertices = vertices + count
+	end
+	local settings = soluna.settings()
+	if used_shapes + #parts > settings.shape_max or used_vertices + vertices > settings.shape_vertex_max then
+		return nil, "SVG geometry exceeds the available shape buffer"
+	end
+	local ids = soluna.load_shapes(parts)
+	used_shapes = used_shapes + #parts
+	used_vertices = used_vertices + vertices
+	return ids
+end
+
+local function union_bbox(parts)
+	local minx, miny, maxx, maxy = table.unpack(parts[1].bbox)
+	for i = 2, #parts do
 		local b = parts[i].bbox
-		minx = minx and math.min(minx, b[1]) or b[1]
-		miny = miny and math.min(miny, b[2]) or b[2]
-		maxx = maxx and math.max(maxx, b[3]) or b[3]
-		maxy = maxy and math.max(maxy, b[4]) or b[4]
+		minx = math.min(minx, b[1])
+		miny = math.min(miny, b[2])
+		maxx = math.max(maxx, b[3])
+		maxy = math.max(maxy, b[4])
 	end
 	return minx, miny, maxx, maxy
 end
 
----@param text string
----@param name string
----@return table?
-local function build(text, name)
-	local paths = svg.parse(text)
-	if #paths == 0 then
-		return nil
-	end
-	local parts = vg.geometry(paths)
+---@return SvgBounds?
+local function measure(parts)
 	if #parts == 0 then
 		return nil
 	end
@@ -43,9 +81,6 @@ local function build(text, name)
 		return nil
 	end
 	return {
-		name = name,
-		parts = #parts,
-		ids = soluna.load_shapes(parts),
 		minx = minx,
 		miny = miny,
 		maxx = maxx,
@@ -59,17 +94,81 @@ local function build(text, name)
 	}
 end
 
+local function parts_for_size(paths, size, display_size)
+	local tolerance = math.min(DEFAULT_TOLERANCE, CURVE_ERROR * size / display_size)
+	return vg.geometry(paths, { tolerance = tolerance })
+end
+
+---@param text string
+---@param name string
+---@return SvgAsset?
+---@return string?
+local function build(text, name)
+	local paths = svg.parse(text)
+	if #paths == 0 then
+		return nil
+	end
+	-- Measure in SVG units so tight artwork in a spacious viewBox gets the
+	-- same precision as artwork that fills its viewBox.
+	local bounds = measure(vg.geometry(paths))
+	if not bounds then
+		return nil
+	end
+	local parts = parts_for_size(paths, bounds.size, ICON_MESH_SIZE)
+	local item = measure(parts)
+	if not item then
+		return nil
+	end
+	local ids, err = upload(parts)
+	if not ids then
+		return nil, err
+	end
+	---@cast item SvgAsset
+	item.name = name
+	item.paths = paths
+	item.parts = #parts
+	item.ids = ids
+	return item
+end
+
+--- Reuse a second mesh for all enlarged previews of this asset.
+---@param item SvgAsset
+---@param size number
+---@param max_size number
+---@return SvgMesh
+---@return string?
+function M.preview_mesh(item, size, max_size)
+	if size <= ICON_MESH_SIZE then
+		return item
+	end
+	if not item.preview and not item.preview_error then
+		local parts = parts_for_size(item.paths, item.size, max_size)
+		local mesh = assert(measure(parts), "empty SVG preview mesh")
+		local ids, err = upload(parts)
+		if ids then
+			---@cast mesh SvgMesh
+			mesh.ids = ids
+			item.preview = mesh
+		else
+			item.preview_error = err
+		end
+	end
+	return item.preview or item, item.preview_error
+end
+
 --- Compile svg text straight from memory (clipboard, network, ...).
 --- Raises on malformed input, call it with pcall.
 ---@param text string
 ---@param name string
----@return table?
+---@return SvgAsset?
+---@return string?
 function M.load_string(text, name)
 	return build(text, name or "svg")
 end
 
 ---@param path string
----@return table?
+---@return SvgAsset?
+---@return string?
 function M.load_file(path)
 	local data = file.load(path)
 	if not data then
@@ -81,7 +180,7 @@ end
 --- Load every `*.svg` of a directory, sorted by file name.
 ---@param dir string
 ---@return string[] names
----@return table<string, table> items
+---@return table<string, SvgAsset> items
 function M.load(dir)
 	local names, items = {}, {}
 	local ok, list = pcall(function()

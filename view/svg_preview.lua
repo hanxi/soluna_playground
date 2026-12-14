@@ -1,6 +1,5 @@
--- SVG inspector: every entry is drawn from tessellated path geometry with a
--- layer scale, so the -/+ buttons zoom into the artwork itself. A bitmap atlas
--- turns into mush at 512px, these outlines stay sharp.
+-- SVG inspector: use the icon mesh for the size strip and a finer mesh when
+-- the stage zooms beyond icon sizes.
 --
 -- Two groups are listed: the ui icon set (asset/icons) and any extra vector
 -- resource dropped into asset/svg.
@@ -63,13 +62,22 @@ local function max_level(cap)
 end
 
 -- tag:name -> item, plus the order the pickers list them in
+---@class SvgPreviewEntry: SvgAsset
+---@field key string
+---@field label string
+---@field group string
+---@field icon_name string?
+
+---@type table<string, SvgPreviewEntry?>
 local catalog = {}
+---@type string[]
 local entries = {}
 
 local function add_group(tag, title, names, get)
 	for i = 1, #names do
 		local name = names[i]
-		local item = get(name)
+		---@type SvgPreviewEntry
+		local item = assert(get(name))
 		item.key = tag .. ":" .. name
 		item.label = name
 		item.group = title
@@ -117,11 +125,12 @@ local function add_input(name, text)
 		status(("%s: empty input, nothing to compile"):format(name))
 		return
 	end
-	local ok, item = pcall(svgasset.load_string, text, name)
+	local ok, item, err = pcall(svgasset.load_string, text, name)
 	if not ok or item == nil then
-		status(("%s is not a svg: %s"):format(name, ok and "no path found" or tostring(item)))
+		status(("%s: %s"):format(name, ok and (err or "no path found") or tostring(item)))
 		return
 	end
+	---@cast item SvgPreviewEntry
 	input_n = input_n + 1
 	item.key = "input:" .. input_n
 	item.label = name
@@ -157,13 +166,13 @@ local function draw_checkerboard(width, height)
 	end
 end
 
----@param item table
----@param scale number
+---@param item SvgMesh
+---@param size number
 ---@param cx number
 ---@param cy number
 ---@param color integer
-local function draw_art(item, scale, cx, cy, color)
-	view.batch:layer(scale, 0, cx, cy)
+local function draw_art(item, size, cx, cy, color)
+	view.batch:layer(size / item.size, 0, cx, cy)
 	for i = 1, #item.ids do
 		view.batch:add(matshape.shape(item.ids[i], color), -item.cx, -item.cy)
 	end
@@ -177,6 +186,8 @@ return function()
 	current_cap = cap
 	local index = math.min(level(), max_level(cap))
 	local px = ZOOM_SIZES[index]
+	---@cast px number
+	local stage_mesh, mesh_error = svgasset.preview_mesh(item, px, ZOOM_SIZES[#ZOOM_SIZES])
 
 	view.vbox({
 		width = "100%",
@@ -302,7 +313,7 @@ return function()
 						return
 					end
 					draw_checkerboard(width, height)
-					draw_art(item, px / item.size, width * 0.5, height * 0.5, 0xff0f172a)
+					draw_art(stage_mesh, px, width * 0.5, height * 0.5, 0xff0f172a)
 				end)
 			end)
 		end)
@@ -321,7 +332,7 @@ return function()
 					width = size,
 					height = size,
 				}, function(width, height)
-					draw_art(item, width / item.size, width * 0.5, height * 0.5, TEXT)
+					draw_art(item, width, width * 0.5, height * 0.5, TEXT)
 				end)
 			end
 			view.vbox({
@@ -336,7 +347,7 @@ return function()
 					color = ACCENT,
 					align = "LV",
 				})
-				view.text(("%s: %d part(s), tessellated once and kept in the shape bank."):format(item.label, #item.ids), {
+				view.text(mesh_error or ("%s: %d part(s)."):format(item.label, #stage_mesh.ids), {
 					width = "100%",
 					height = 22,
 					size = 14,
