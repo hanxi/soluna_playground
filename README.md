@@ -35,11 +35,11 @@ svg 文本 --ext.svg--> path 表 --ext.vg--> 三角形 --soluna.load_shapes--> s
 
 - `svgasset.lua` 负责把目录里的 `*.svg` 编译成引擎的 shape id，并算出并集 bbox。
 - `icon.lua` 是图标集（`icon.init "asset/icons"`），`view/icon.lua` 用 `matshape`
-  按 `view.batch:layer` 的缩放绘制，几何保持在 svg 单位里，因此任意放大都只有
-  1 物理像素的抗锯齿边，不会糊。
+  按 `view.batch:layer` 的缩放绘制，几何保持在 SVG 坐标里。
 - `view/svg_preview.lua` 是预览页：左栏选资源，中间棋盘格舞台上按像素尺寸放大
   （按钮或鼠标滚轮）。底部 12~96 px 对照共用图标网格，大尺寸预览按最大缩放档生成
-  并缓存一份更细的网格。两份网格都沿用 1 物理像素的抗锯齿边。
+  并缓存一份更细的网格。Web 版用 4× MSAA 计算边缘覆盖，单采样目标使用
+  1 物理像素的抗锯齿过渡。
   额外把任意 `*.svg` 丢进 `asset/svg/` 也会出现在 `svg assets` 分组里。
 
 ### 临时看一段 svg（不用改代码）

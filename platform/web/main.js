@@ -107,7 +107,7 @@ async function main() {
   canvas.addEventListener('pointerdown', () => canvas.focus())
 
   await createApp({
-    arguments: ['main.game', 'cpath=/bin/wasm/?.wasm'],
+    arguments: ['main.game', 'cpath=/bin/wasm/?.wasm', 'sample_count=4'],
     canvas,
     ENV: {},
     locateFile: path => new URL(path, runtimeBase).href,
