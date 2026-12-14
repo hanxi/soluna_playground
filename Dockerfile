@@ -83,12 +83,10 @@ FROM engine-source AS runtime
 # 与 soluna 的 CI 同样的顺序：先编一版 native soluna（只为得到 bin/linux/release/lua，
 # emcc 构建跑 lua2c 时要 spawn 它），再跑 -compiler emcc。
 RUN cd soluna && ./bin/luamake-bin/bin/linux/luamake -mode release soluna
-COPY patches/soluna/0007-wasm-side-module.patch /tmp/wasm-side-module.patch
-RUN git -C soluna apply /tmp/wasm-side-module.patch
 COPY --from=side /src/bin/wasm/playground.wasm /src/bin/wasm/playground.wasm
 RUN cd /src/soluna \
-        && SOLUNA_WASM_SIDE_MODULE=/src/bin/wasm/playground.wasm \
-        ./bin/luamake-bin/bin/linux/luamake -mode release -compiler emcc
+        && ./bin/luamake-bin/bin/linux/luamake -mode release -compiler emcc \
+        -wasm-side-module ../bin/wasm/playground.wasm
 
 # 收集运行时并修 emcc 4.x 胶水里的 setBindGroup（不修浏览器里必崩）
 COPY tools/patch_wasm_glue.sh tools/patch_wasm_glue.sh

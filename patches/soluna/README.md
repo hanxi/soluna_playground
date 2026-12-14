@@ -16,14 +16,6 @@
 `make engine-patches` 和 Android 构建使用这份补丁。
 上游若支持独立的 Android 启动参数和 GLES 后端即可删除。
 
-## `0007-wasm-side-module`
-
-Web 版先编译 `playground.wasm`，再把它作为 Soluna 的链接输入，让 Emscripten 在
-`MAIN_MODULE=2` 下保留扩展需要的符号。libtess2 的 `setjmp` 和 `longjmp` 需要
-主模块提供 WebAssembly 异常标签。Lua 启动时仍然从 MEMFS 加载扩展。
-
-Docker Web 构建和 `make web-ext` 都会传入 `SOLUNA_WASM_SIDE_MODULE`。
-
 ## 约定
 
 - 不改 `soluna/` 内容；补丁放本目录，按文件名顺序幂等应用。

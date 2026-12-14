@@ -72,7 +72,7 @@ test: engine playground
 # wasm 运行时、扩展和静态壳（需要 emsdk 的 emcc 在 PATH 里），产物 platform/web/dist
 web-ext: engine
 	./soluna/$(LUAMAKE) -mode release -compiler emcc
-	cd soluna && SOLUNA_WASM_SIDE_MODULE="$(CURDIR)/bin/wasm/playground.wasm" ./$(LUAMAKE) -mode release -compiler emcc
+	cd soluna && ./$(LUAMAKE) -mode release -compiler emcc -wasm-side-module ../bin/wasm/playground.wasm
 	sh tools/patch_wasm_glue.sh soluna/bin/emcc/release/soluna.js
 	$(PYTHON) tools/prepare_web.py --runtime-dir soluna/bin/emcc/release --wasm bin/wasm/playground.wasm
 
