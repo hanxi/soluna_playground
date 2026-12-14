@@ -13,9 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 BRANDING = ROOT / "platform/branding"
 PACKAGE_DIR = "soluna-playground"
 NATIVE = {
-    "windows": ("soluna.exe", "dll", "Play.cmd"),
-    "macos": ("soluna", "dylib", "Play.command"),
-    "linux": ("soluna", "so", "play.sh"),
+    "windows": ("soluna.exe", ("playground.dll",), "Play.cmd"),
+    # luamake's dll target always writes `*.so`, even on macOS
+    "macos": ("soluna", ("playground.dylib", "playground.so"), "Play.command"),
+    "linux": ("soluna", ("playground.so",), "play.sh"),
 }
 
 # package name -> path relative to the repository root
@@ -73,11 +74,17 @@ def require_files(files):
 
 
 def desktop(platform, output):
-    engine, extension, launcher = NATIVE[platform]
+    engine, side_names, launcher = NATIVE[platform]
     files = game_files(include_font=(platform == "linux"), include_icon=True)
     engine_platform = "msvc" if platform == "windows" else platform
     files[engine] = ROOT / "soluna/bin" / engine_platform / "release" / engine
-    files[f"playground.{extension}"] = ROOT / f"playground.{extension}"
+    for name in side_names:
+        side = ROOT / name
+        if side.is_file():
+            files[name] = side
+            break
+    else:
+        raise FileNotFoundError(ROOT / side_names[0])
     require_files(files)
     if platform == "windows":
         script = (
