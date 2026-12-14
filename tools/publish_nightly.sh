@@ -57,9 +57,18 @@ if [[ "$previous" == prerelease ]]; then
 fi
 gh release edit "$staging" --repo "$GITHUB_REPOSITORY" --tag "$tag" --target "$GITHUB_SHA" \
     --draft=false --prerelease --latest=false
-published=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)
+# Release publishing can finish before the tag ref is visible to the API.
+for attempt in 1 2 3 4 5; do
+    if published=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha) &&
+        [[ "$published" == "$GITHUB_SHA" ]]; then
+        break
+    fi
+    if [[ "$attempt" != 5 ]]; then
+        sleep 3
+    fi
+done
 if [[ "$published" != "$GITHUB_SHA" ]]; then
-    echo "Nightly 标签指向 $published，预期是 $GITHUB_SHA" >&2
+    echo "Nightly 标签指向 ${published:-<未查到>}，预期是 $GITHUB_SHA" >&2
     exit 1
 fi
 printf '[Nightly 预发布](%s/%s/releases/tag/nightly)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" >> "$GITHUB_STEP_SUMMARY"
