@@ -25,9 +25,22 @@ return function(args)
 
 	local batch = args.batch
 	local callback = {}
+	local prepared = false
+
+	function callback.prepare_frame()
+		view:update(1 / 60)
+		if controls.prepare then
+			controls.prepare(batch)
+			view:update(0)
+		end
+		prepared = true
+	end
 
 	function callback.frame()
-		view:update(1 / 60)
+		if not prepared then
+			callback.prepare_frame()
+		end
+		prepared = false
 		view:draw(batch)
 	end
 
@@ -60,6 +73,10 @@ return function(args)
 
 	-- drag and drop a .svg file onto the window
 	function callback.files_dropped(path)
+		-- Browsers report only the filename, which is not a local file path.
+		if soluna.platform == "wasm" then
+			return
+		end
 		if not (controls.add_svg and type(path) == "string" and #path > 0) then
 			return
 		end

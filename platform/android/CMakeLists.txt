@@ -31,9 +31,9 @@ foreach(dir IN ITEMS "${THIRD}/ltask/service" "${THIRD}/ltask/lualib"
     endforeach()
 endforeach()
 
-# GLES 3.1 着色器：引擎自带 + playground 的圆角材质
+# GLES 3.1 着色器：引擎和 Playground 的材质
 file(GLOB shaders CONFIGURE_DEPENDS "${SOLUNA}/src/*.glsl")
-list(APPEND shaders "${ROOT}/src/rounded_rect.glsl")
+list(APPEND shaders "${ROOT}/src/rounded_rect.glsl" "${ROOT}/src/ring.glsl" "${ROOT}/src/svg_resolve.glsl")
 foreach(input IN LISTS shaders)
     get_filename_component(name "${input}" NAME)
     set(header "${GENERATED}/${name}.h")

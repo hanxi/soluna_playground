@@ -4,6 +4,8 @@
 LUA_API void luaapi_init(lua_State *L);
 void materialapi_init(lua_State *L);
 int luaopen_playground_material_rounded_rect(lua_State *L);
+int luaopen_playground_material_ring(lua_State *L);
+int luaopen_playground_material_svg_resolve(lua_State *L);
 int luaopen_vg(lua_State *L);
 int luaopen_svg(lua_State *L);
 
@@ -19,6 +21,8 @@ playground_init(lua_State *L) {
 	materialapi_init(L);
 	luaL_Reg libs[] = {
 		{ "playground.material.rounded_rect", luaopen_playground_material_rounded_rect },
+		{ "playground.material.ring", luaopen_playground_material_ring },
+		{ "playground.material.svg_resolve", luaopen_playground_material_svg_resolve },
 		// soluna-vg / soluna-svg are compiled into this library
 		{ "ext.vg", luaopen_vg },
 		{ "ext.svg", luaopen_svg },

@@ -11,9 +11,7 @@ local svgasset = require "svgasset"
 local matquad = require "soluna.material.quad"
 local matshape = require "soluna.material.shape"
 
--- browsers and android have no native file drop path or clipboard read for this
--- page, so the hint only names the buttons there
-local CAN_PASTE <const> = soluna.platform ~= "wasm" and soluna.platform ~= "android"
+local platform <const> = soluna.platform
 
 local args = ...
 
@@ -34,6 +32,7 @@ local PICKER_W <const> = 176
 
 local ZOOM_SIZES <const> = { 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768 }
 local STRIP_SIZES <const> = { 12, 16, 20, 24, 32, 40, 48, 64, 96 }
+local MAX_ZOOM <const> = ZOOM_SIZES[#ZOOM_SIZES]
 
 local TILE <const> = 32
 local tile_light = matquad.quad(TILE, TILE, 0xfffbfdff)
@@ -105,7 +104,13 @@ end
 local initial_cap = stage_cap(args.width or 1200, args.height or 800)
 local level = view.value(max_level(initial_cap))
 local selected = view.value(entries[1])
-local status = view.value(CAN_PASTE and "Paste (Ctrl+V) some svg text, or drop a .svg file here." or "Pick a resource on the left, zoom with the buttons.")
+local input_hint = "Paste SVG text (Ctrl+V or Cmd+V), or drop an SVG file here."
+if platform == "wasm" then
+	input_hint = "Paste SVG text (Ctrl+V or Cmd+V)."
+elseif platform == "android" then
+	input_hint = "Pick an SVG from the list."
+end
+local status = view.value(input_hint)
 
 -- refreshed on every render, the buttons only need it once they are clicked
 local current_cap = initial_cap
@@ -171,21 +176,84 @@ local function draw_checkerboard(width, height)
 	end
 end
 
+---@param batch ViewBatch
 ---@param item SvgMesh
 ---@param size number
 ---@param cx number
 ---@param cy number
 ---@param tint integer?
-local function draw_art(item, size, cx, cy, tint)
-	view.batch:layer(size / item.size, 0, cx, cy)
+local function draw_mesh(batch, item, size, cx, cy, tint)
+	batch:layer(size / item.size, 0, cx, cy)
 	for i = 1, #item.ids do
 		local color = tint or item.colors[i]
 		---@cast color integer
 		if color >> 24 ~= 0 then
-			view.batch:add(matshape.shape(item.ids[i], color), -item.cx, -item.cy)
+			batch:add(matshape.shape(item.ids[i], color), -item.cx, -item.cy)
 		end
 	end
-	view.batch:layer()
+	batch:layer()
+end
+
+local coverage
+if args.controls and (soluna.settings().sample_count or 1) <= 1 then
+	coverage = require "view.svg_preview_coverage".new(STRIP_SIZES, draw_mesh)
+end
+
+---@class SvgPreviewRequest
+---@field item SvgPreviewEntry
+---@field size integer
+---@field stage_color integer?
+---@field strip_color integer?
+
+---@class SvgPreviewResult
+---@field request SvgPreviewRequest
+---@field mesh SvgMesh
+---@field error string?
+---@field stage string?
+---@field strip string[]?
+
+---@type SvgPreviewRequest?
+local request
+---@type ViewValue<SvgPreviewResult?>
+local prepared = view.value(nil)
+
+---@param next_request SvgPreviewRequest
+---@return SvgPreviewResult
+local function prepare_mesh(next_request)
+	local item, px = next_request.item, next_request.size
+	local mesh_error
+	if coverage then
+		local solid, err = svgasset.solid_preview(item, MAX_ZOOM * 2)
+		if solid then
+			local stage, strip = coverage.select(solid, px, next_request.stage_color, next_request.strip_color)
+			return { request = next_request, mesh = solid, stage = stage, strip = strip }
+		end
+		mesh_error = err
+	end
+	local mesh, err = svgasset.preview_mesh(item, px, MAX_ZOOM)
+	return { request = next_request, mesh = mesh, error = mesh_error or err }
+end
+
+if args.controls then
+	args.controls.prepare = function(batch)
+		local next_request = request
+		if not next_request then
+			return
+		end
+		-- This can call the render service. Run it outside a view flush so
+		-- input events can update the selection while GPU work is queued.
+		local result = prepared()
+		if not result or result.request ~= next_request then
+			result = prepare_mesh(next_request)
+			if request ~= next_request then
+				return
+			end
+			prepared(result)
+		end
+		if coverage and result.stage then
+			coverage.prepare(batch)
+		end
+	end
 end
 
 return function()
@@ -195,8 +263,22 @@ return function()
 	current_cap = cap
 	local index = math.min(level(), max_level(cap))
 	local px = ZOOM_SIZES[index]
-	---@cast px number
-	local stage_mesh, mesh_error = svgasset.preview_mesh(item, px, ZOOM_SIZES[#ZOOM_SIZES])
+	---@cast px integer
+	local stage_color = item.icon_name and 0xff0f172a
+	local strip_color = item.icon_name and TEXT
+	local ring = item.icon_name and stage_color and icon.ring(item.icon_name, px, stage_color)
+	if ring then
+		request = nil
+	elseif not request or request.item ~= item or request.size ~= px then
+		request = { item = item, size = px, stage_color = stage_color, strip_color = strip_color }
+	end
+	local result = prepared()
+	if result and result.request ~= request then
+		result = nil
+	end
+	local stage_mesh = result and result.mesh or item
+	local mesh_error = result and result.error
+	local resolved, strips = result and result.stage, result and result.strip
 
 	view.vbox({
 		width = "100%",
@@ -322,7 +404,13 @@ return function()
 						return
 					end
 					draw_checkerboard(width, height)
-					draw_art(stage_mesh, px, width * 0.5, height * 0.5, item.icon_name and 0xff0f172a)
+						if ring then
+							view.batch:add(ring, width * 0.5, height * 0.5)
+						elseif resolved then
+							view.batch:add(resolved, (width - px) * 0.5 - 1, (height - px) * 0.5 - 1)
+						else
+							draw_mesh(view.batch, stage_mesh, px, width * 0.5, height * 0.5, stage_color)
+						end
 				end)
 			end)
 		end)
@@ -341,7 +429,14 @@ return function()
 					width = size,
 					height = size,
 				}, function(width, height)
-					draw_art(item, width, width * 0.5, height * 0.5, item.icon_name and TEXT)
+						local sample = item.icon_name and strip_color and icon.ring(item.icon_name, size, strip_color)
+						if sample then
+							view.batch:add(sample, width * 0.5, height * 0.5)
+						elseif strips then
+							view.batch:add(strips[i], -1, -1)
+						else
+							draw_mesh(view.batch, item, width, width * 0.5, height * 0.5, strip_color)
+						end
 				end)
 			end
 			view.vbox({
@@ -363,7 +458,7 @@ return function()
 					color = MUTED,
 					align = "LV",
 				})
-				view.text(CAN_PASTE and "Zoom with the buttons or the mouse wheel, the edges stay 1px smooth." or "Zoom with the buttons, the edges stay 1px smooth.", {
+				view.text(platform == "android" and "Zoom with the buttons." or "Zoom with the buttons or the mouse wheel.", {
 					width = "100%",
 					height = 22,
 					size = 14,

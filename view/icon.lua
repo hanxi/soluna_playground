@@ -19,12 +19,14 @@ return function()
 		end
 
 		local size = args.size or math.min(width, height)
-		local scale = size / icon.size
 		local cx = width * 0.5
 		local cy = height * 0.5
-		-- the icon geometry is kept in svg units, the layer scale turns it
-		-- into pixels, so the 1px anti-aliasing fringe never gets blurred
-		view.batch:layer(scale, rotation, cx, cy)
+		local ring = icons.ring(name, size, color)
+		if ring then
+			view.batch:add(ring, cx, cy)
+			return
+		end
+		view.batch:layer(size / icon.size, rotation, cx, cy)
 		for i = 1, #icon.ids do
 			view.batch:add(matshape.shape(icon.ids[i], color), -icon.cx, -icon.cy)
 		end

@@ -12,6 +12,8 @@ extlua_entry : playground_init
 extlua_preload : playground
 extlua_material :
 	rounded_rect
+	ring
+	svg_resolve
 extlua_material_path : material/?.lua
 perf_rows : 1000
 perf_update_step : 10

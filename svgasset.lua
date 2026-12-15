@@ -33,6 +33,8 @@ local M = {}
 ---@field parts integer
 ---@field preview SvgMesh?
 ---@field preview_error string?
+---@field solid_preview SvgMesh?
+---@field solid_preview_error string?
 
 local ICON_MESH_SIZE <const> = 96
 local CURVE_ERROR <const> = 1 / 8 -- logical pixels, at most half a physical pixel at DPR 4
@@ -105,9 +107,9 @@ local function measure(parts)
 	}
 end
 
-local function parts_for_size(paths, size, display_size)
+local function parts_for_size(paths, size, display_size, antialias)
 	local tolerance = math.min(DEFAULT_TOLERANCE, CURVE_ERROR * size / display_size)
-	return vg.geometry(paths, { tolerance = tolerance })
+	return vg.geometry(paths, { tolerance = tolerance, antialias = antialias })
 end
 
 ---@param text string
@@ -157,6 +159,23 @@ function M.preview_mesh(item, size, max_size)
 		item.preview, item.preview_error = upload(mesh, parts)
 	end
 	return item.preview or item, item.preview_error
+end
+
+---@param item SvgAsset
+---@param max_size number
+---@return SvgMesh?
+---@return string?
+function M.solid_preview(item, max_size)
+	if not item.solid_preview and not item.solid_preview_error then
+		local parts = parts_for_size(item.paths, item.size, max_size, false)
+		local mesh = measure(parts)
+		if mesh then
+			item.solid_preview, item.solid_preview_error = upload(mesh, parts)
+		else
+			item.solid_preview_error = "empty SVG preview mesh"
+		end
+	end
+	return item.solid_preview, item.solid_preview_error
 end
 
 --- Compile svg text straight from memory (clipboard, network, ...).

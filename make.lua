@@ -112,6 +112,8 @@ local function compile_shader(src, name)
 end
 
 local rounded_rect_shader = compile_shader("src/rounded_rect.glsl", "rounded_rect.glsl.h")
+local ring_shader = compile_shader("src/ring.glsl", "ring.glsl.h")
+local svg_resolve_shader = compile_shader("src/svg_resolve.glsl", "svg_resolve.glsl.h")
 
 -- soluna-vg / soluna-svg are submodules under 3rd/.
 -- Their C sources are compiled straight into playground.dll so that
@@ -142,6 +144,8 @@ lm:dll "playground" {
 	},
 	objdeps = {
 		rounded_rect_shader,
+		ring_shader,
+		svg_resolve_shader,
 	},
 	includes = {
 		"soluna/3rd/lua",

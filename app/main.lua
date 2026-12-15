@@ -139,6 +139,9 @@ local C = {}
 		shell:update(FRAME_DT)
 		local cb = current()
 		if cb and cb.frame then
+			if cb.prepare_frame then
+				cb.prepare_frame()
+			end
 			batch:layer(1, 0, 0, TAB_H)
 			cb.frame()
 			batch:layer()
