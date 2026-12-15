@@ -32,7 +32,7 @@ function M.new(strip_sizes, draw_mesh)
 	local stage_extent = 0
 	---@type string[]
 	local strip_commands = {}
-	local dirty, drawn = false, false
+	local dirty = false
 
 	---@param extent integer
 	local function layout(extent)
@@ -89,7 +89,7 @@ function M.new(strip_sizes, draw_mesh)
 				command = material.resolve(sprite, 0, 0, extent, extent, scale),
 			}
 			scene = current
-			dirty, drawn = true, false
+			dirty = true
 		end
 		return current.command, strip_commands
 	end
@@ -100,11 +100,7 @@ function M.new(strip_sizes, draw_mesh)
 		if not current or not dirty then
 			return
 		end
-		local ready = soluna.shapes_ready(current.mesh.ids)
-		if drawn and not ready then
-			return
-		end
-		dirty, drawn = not ready, true
+		dirty = false
 		batch:pass(assert(pass))
 		local center = stage_extent * 0.5
 		draw_mesh(batch, current.mesh, current.size * current.scale, center, center, current.stage_color)

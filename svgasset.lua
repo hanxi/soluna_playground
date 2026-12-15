@@ -1,7 +1,7 @@
 -- Turns the *.svg files of a directory into engine shape ids.
 --
 -- The pipeline is svg text --(ext.svg)--> path tables --(ext.vg)--> triangle
--- geometry --(soluna.load_shapes)--> shape bank ids. Every part keeps its own
+-- geometry --(soluna.load_shapes)--> shape IDs. Every part keeps its own
 -- id and bbox, and the union bbox is what the viewers use to centre and scale
 -- the artwork without measuring pixels.
 

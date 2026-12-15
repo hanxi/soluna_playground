@@ -30,7 +30,7 @@ make test      # 跑 test.dl 的 smoke 用例
 UI 图标不再是 PNG 图标字体，而是 `asset/icons/*.svg` 里的矢量资源：
 
 ```
-svg 文本 --ext.svg--> path 表 --ext.vg--> 三角形 --soluna.load_shapes--> shape bank
+svg 文本 --ext.svg--> path 表 --ext.vg--> 三角形 --soluna.load_shapes--> 网格 ID
 ```
 
 - `svgasset.lua` 负责把目录里的 `*.svg` 编译成引擎的 shape id，并算出并集 bbox。
@@ -46,7 +46,7 @@ svg 文本 --ext.svg--> path 表 --ext.vg--> 三角形 --soluna.load_shapes--> s
 
 ### 临时看一段 svg（不用改代码）
 
-不需要往仓库里放文件，两种方式都能即时把 svg 编译进 shape bank，
+不需要往仓库里放文件，两种方式都能即时将 SVG 转换为三角网格并加载到渲染器中，
 并作为 `input` 分组里的一项被选中：
 
 - **粘贴**：把 svg 文本复制到系统剪贴板，在窗口里按 `Ctrl+V`（macOS `Cmd+V`）。
