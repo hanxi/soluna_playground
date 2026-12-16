@@ -9,14 +9,20 @@ Web(wasm)、Android、macOS、Windows、Linux。
 
 ## 快速开始
 
-仓库用三个 submodule 固定依赖：`soluna/`（[hanxi/soluna](https://github.com/hanxi/soluna) 的
-`feature/shape-material` 分支）、`3rd/soluna-vg/`、`3rd/soluna-svg/`（各自递归带 libtess2 / nanosvg）。
+仓库用三个 submodule 固定依赖。引擎 `soluna/` 跟踪 [hanxi/soluna](https://github.com/hanxi/soluna)
+的 `feature/svg-shape-integration` 分支，`3rd/soluna-vg/` 和 `3rd/soluna-svg/` 分别带有
+libtess2 和 nanosvg。默认检出的是本仓库记录的各个提交。
+
+本地联调时，引擎和 VG 要使用同一份 `extlua/shape_geo.h`。当前 v1 几何头为 12 字节，
+依次存储版本、顶点数和格式。更新时需同步重编引擎和 Playground 扩展。
 
 ```sh
 git submodule update --init --recursive     # 或 make setup
 
 make run       # 编引擎 + playground.so，启动发布入口 main.game
 make test      # 跑 test.dl 的 smoke 用例
+# Linux 下单独验证 SVG 预览缩小、放大后能正常绘制
+TEST_KIND=feature TEST_NAME=svg_zoom ./soluna/bin/linux/release/soluna test.dl
 ```
 
 `main.game` 是发布入口：顶部三个标签页切换
@@ -33,16 +39,31 @@ UI 图标不再是 PNG 图标字体，而是 `asset/icons/*.svg` 里的矢量资
 svg 文本 --ext.svg--> path 表 --ext.vg--> 三角形 --soluna.load_shapes--> 网格 ID
 ```
 
-- `svgasset.lua` 负责把目录里的 `*.svg` 编译成引擎的 shape id，并算出并集 bbox。
+- `ext.svg` 输出 `0xAARRGGBB` 颜色。`svgasset.lua` 按顺序将各部件的几何字符串交给
+  `soluna.load_shapes`，保留颜色和包围盒用于绘制和布局。
 - `icon.lua` 是图标集（`icon.init "asset/icons"`），`view/icon.lua` 用 `matshape`
   按 `view.batch:layer` 的缩放绘制，几何保持在 SVG 坐标里。
 - `view/svg_preview.lua` 是预览页：左栏选资源，中间棋盘格舞台上按像素尺寸放大
-  （按钮或鼠标滚轮）。底部 12~96 px 对照共用图标网格，大尺寸预览按最大缩放档生成
-  并缓存一份更细的网格。Web 版用 4× MSAA 计算边缘覆盖，单采样目标使用
-  1 物理像素的抗锯齿过渡。
+  （按钮或鼠标滚轮）。Web 版用 4× MSAA。单采样模式下，引擎支持 `soluna.resize_target`
+  时，舞台和底部缩略图使用离屏超采样。缺少该接口时，预览直接绘制带有 1 物理像素
+  抗锯齿边缘的网格，大尺寸预览会缓存一份更细的网格。
   `svg assets` 分组包含 `asset/svg/` 下的文件和现有的 Soluna 标志。
   [Ghostscript Tiger SVG](https://commons.wikimedia.org/wiki/File:Ghostscript_Tiger.svg)
   的来源和 AGPL-3.0-or-later 许可见 [tiger-license.txt](asset/svg/tiger-license.txt)。
+
+### 渐变预览
+
+在 **SVG Preview** 里选 **gradient**，可以看到星球的径向渐变、星环的多色线性渐变和
+两端透明的高光描边。粘贴或拖放的 SVG 也走同一条路径。
+
+`svgasset.lua` 用 `svg.parse(text, { gradients = true })` 保留色标与变换。
+`view/svg_gradient.lua` 将每个渐变部件画到白色遮罩上，并在纹理最后一行写入 256 个色样。
+`material/gradient.lua` 注册的扩展材质按原绘制顺序采样遮罩和色带，支持
+`pad`、`repeat`、`reflect`。纯色部件继续用 Shape 绘制。
+
+预览按需分配并复用最多 8 张 1024 × 1025 的离屏纹理，每张约 4 MiB。超过上限或
+变换超出定点表示范围时，相关部件退回首色标并在页脚提示。径向渐变只支持同心模式。
+建议用百分比写包围盒坐标，用 `stop-opacity` 设置渐变透明度。
 
 ### 临时看一段 svg（不用改代码）
 

@@ -2,15 +2,15 @@
   <!-- Soluna Playground mark: redrawn by hand as vectors from the silver variant
        posted by yuchanns in cloudwu/soluna discussions #61. -->
   <defs>
-    <linearGradient id="disc" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="disc" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0" stop-color="#0a2a57"/>
       <stop offset="1" stop-color="#061c40"/>
     </linearGradient>
-    <linearGradient id="moon" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="moon" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0" stop-color="#cdcdce"/>
       <stop offset="1" stop-color="#b8b8b9"/>
     </linearGradient>
-    <linearGradient id="eagle" x1="0.9" y1="0" x2="0.1" y2="1">
+    <linearGradient id="eagle" x1="90%" y1="0%" x2="10%" y2="100%">
       <stop offset="0" stop-color="#cececf"/>
       <stop offset="0.55" stop-color="#c0c0c1"/>
       <stop offset="1" stop-color="#adadae"/>

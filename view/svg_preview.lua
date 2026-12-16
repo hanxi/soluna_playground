@@ -159,6 +159,8 @@ if args.controls then
 	args.controls.add_svg = add_input
 end
 
+local gradients = require "view.svg_gradient".new()
+
 local function draw_checkerboard(width, height)
 	local y = 0
 	local row = 0
@@ -187,7 +189,9 @@ local function draw_mesh(batch, item, size, cx, cy, tint)
 	for i = 1, #item.ids do
 		local color = tint or item.colors[i]
 		---@cast color integer
-		if color >> 24 ~= 0 then
+		if not tint and item.gradients and item.gradients[i] then
+			gradients.draw(batch, item, i)
+		elseif color >> 24 ~= 0 then
 			batch:add(matshape.shape(item.ids[i], color), -item.cx, -item.cy)
 		end
 	end
@@ -195,7 +199,7 @@ local function draw_mesh(batch, item, size, cx, cy, tint)
 end
 
 local coverage
-if args.controls and (soluna.settings().sample_count or 1) <= 1 then
+if args.controls and soluna.resize_target and (soluna.settings().sample_count or 1) <= 1 then
 	coverage = require "view.svg_preview_coverage".new(STRIP_SIZES, draw_mesh)
 end
 
@@ -247,6 +251,9 @@ if args.controls then
 			result = prepare_mesh(next_request)
 			if request ~= next_request then
 				return
+			end
+			if result.mesh.gradients and not next_request.stage_color then
+				result.error = gradients.prepare(batch, result.mesh) or result.error
 			end
 			prepared(result)
 		end
@@ -367,7 +374,8 @@ return function()
 					end
 					local active = entry.key == key
 					view.mount("view/button", {
-						key = entry.key,
+						-- Buttons capture their colors when mounted.
+						key = entry.key .. (active and ":active" or ":idle"),
 						label = entry.label,
 						icon = entry.icon_name,
 						icon_size = 18,
@@ -435,7 +443,7 @@ return function()
 						elseif strips then
 							view.batch:add(strips[i], -1, -1)
 						else
-							draw_mesh(view.batch, item, width, width * 0.5, height * 0.5, strip_color)
+							draw_mesh(view.batch, item.gradients and stage_mesh or item, width, width * 0.5, height * 0.5, strip_color)
 						end
 				end)
 			end

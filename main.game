@@ -14,6 +14,7 @@ extlua_material :
 	rounded_rect
 	ring
 	svg_resolve
+	gradient
 extlua_material_path : material/?.lua
 perf_rows : 1000
 perf_update_step : 10

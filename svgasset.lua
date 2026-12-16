@@ -26,6 +26,7 @@ local M = {}
 ---@class SvgMesh: SvgBounds
 ---@field ids integer[]
 ---@field colors integer[]
+---@field gradients? table<integer, table> Paint and bounds by part index
 
 ---@class SvgAsset: SvgMesh
 ---@field name string
@@ -49,22 +50,28 @@ local used_vertices = 0
 ---@return string?
 local function upload(mesh, parts)
 	local vertices = 0
+	local geos = {}
 	local colors = {}
+	local gradients
 	for i = 1, #parts do
+		geos[i] = parts[i].geometry
 		-- shape_geo_header starts with uint32_t version, uint32_t count.
-		local count = string.unpack("=I4", parts[i].geometry, 5)
+		local count = string.unpack("=I4", geos[i], 5)
 		vertices = vertices + count
-		-- NanoSVG packs ABGR, while the shape material expects ARGB.
-		local abgr = parts[i].color
-		colors[i] = (abgr & 0xff00ff00) | ((abgr & 0xff0000) >> 16) | ((abgr & 0xff) << 16)
+		colors[i] = parts[i].color
+		if parts[i].gradient then
+			gradients = gradients or {}
+			gradients[i] = { paint = parts[i].gradient, bbox = parts[i].bbox }
+		end
 	end
 	local settings = soluna.settings()
 	if used_shapes + #parts > settings.shape_max or used_vertices + vertices > settings.shape_vertex_max then
 		return nil, "SVG geometry exceeds the available shape buffer"
 	end
 	---@cast mesh SvgMesh
-	mesh.ids = soluna.load_shapes(parts)
+	mesh.ids = soluna.load_shapes(geos)
 	mesh.colors = colors
+	mesh.gradients = gradients
 	used_shapes = used_shapes + #parts
 	used_vertices = used_vertices + vertices
 	return mesh
@@ -109,7 +116,24 @@ end
 
 local function parts_for_size(paths, size, display_size, antialias)
 	local tolerance = math.min(DEFAULT_TOLERANCE, CURVE_ERROR * size / display_size)
-	return vg.geometry(paths, { tolerance = tolerance, antialias = antialias })
+	local opts = { tolerance = tolerance, antialias = antialias }
+	if not paths.gradients then
+		return vg.geometry(paths, opts)
+	end
+	-- VG emits fill before stroke. Keep the association local to each path
+	-- because a degenerate stroke or invisible path may produce no part.
+	local parts = {}
+	for _, path in ipairs(paths) do
+		for i, part in ipairs(vg.geometry({ path }, opts)) do
+			if i == 1 and path.fill then
+				part.gradient = path.fill_gradient
+			else
+				part.gradient = path.stroke_gradient
+			end
+			parts[#parts + 1] = part
+		end
+	end
+	return parts
 end
 
 ---@param text string
@@ -117,9 +141,15 @@ end
 ---@return SvgAsset?
 ---@return string?
 local function build(text, name)
-	local paths = svg.parse(text)
+	local paths = svg.parse(text, { gradients = true })
 	if #paths == 0 then
 		return nil
+	end
+	for _, path in ipairs(paths) do
+		if path.fill_gradient or path.stroke_gradient then
+			paths.gradients = true
+			break
+		end
 	end
 	-- Measure in SVG units so tight artwork in a spacious viewBox gets the
 	-- same precision as artwork that fills its viewBox.
