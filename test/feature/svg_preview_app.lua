@@ -71,17 +71,14 @@ return function(args)
 		end
 	end
 
-	-- drag and drop a .svg file onto the window
-	function callback.files_dropped(path)
-		-- Browsers report only the filename, which is not a local file path.
-		if soluna.platform == "wasm" then
+	function callback.files_dropped(files)
+		-- Browsers report only filenames, not readable local paths.
+		if soluna.platform == "wasm" or not controls.add_svg then
 			return
 		end
-		if not (controls.add_svg and type(path) == "string" and #path > 0) then
-			return
+		for _, path in ipairs(files) do
+			controls.add_svg(basename(path), file.load(path))
 		end
-		local name = basename(path)
-		controls.add_svg(name, file.load(path))
 	end
 
 	return callback

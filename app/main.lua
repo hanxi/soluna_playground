@@ -210,10 +210,10 @@ local C = {}
 		end
 	end
 
-	function C.files_dropped(path)
+	function C.files_dropped(files)
 		local cb = current()
 		if cb and cb.files_dropped then
-			cb.files_dropped(path)
+			cb.files_dropped(files)
 		end
 	end
 

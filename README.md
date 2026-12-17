@@ -82,9 +82,9 @@ svg 文本 --ext.svg--> path 表 --ext.vg--> 三角形 --soluna.load_shapes--> �
 渐变使用解析器返回的首个色标颜色。
 
 拖放需要打开 `enable_dragndrop`。`main.game` 和 `test.dl` 将 `max_dropped_files` 设为 16，
-支持多文件拖放的引擎会按顺序逐个调用 `files_dropped(path)`。
-`clipboard_size` 决定一次能粘贴多长的文本（这里 64 KB）。Web 与 Android 上没有这两条
-事件，页面会隐藏粘贴/拖放的提示文字。
+每次拖放触发一次 `files_dropped(files)`，`files` 是按拖放顺序排列的路径数组。
+`clipboard_size` 决定一次能粘贴多长的文本（这里 64 KB）。Web 端仅能获取文件名，无法直接读取本地文件。
+Web 与 Android 页面会隐藏粘贴和拖放提示。
 
 ## 目录结构
 
