@@ -1,6 +1,6 @@
 # soluna 本地补丁
 
-引擎固定为 submodule `soluna/`（`feature/svg-shape-integration`）。
+引擎固定为 submodule `soluna/`（`pr/file-drop`）。
 
 ## `0006-android-native`
 

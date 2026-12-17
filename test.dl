@@ -5,6 +5,7 @@ high_dpi : true
 shape_vertex_max : 786432
 window_title : "View Tests"
 enable_dragndrop : true
+max_dropped_files : 16
 clipboard_size : 0x10000
 background : 0xfff3f4f6
 extlua_entry : playground_init

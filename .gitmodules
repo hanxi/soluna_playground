@@ -1,7 +1,7 @@
 [submodule "soluna"]
 	path = soluna
 	url = https://github.com/hanxi/soluna
-	branch = feature/svg-shape-integration
+	branch = pr/file-drop
 [submodule "3rd/soluna-vg"]
 	path = 3rd/soluna-vg
 	url = https://github.com/hanxi/soluna-vg

@@ -10,7 +10,7 @@ Web(wasm)、Android、macOS、Windows、Linux。
 ## 快速开始
 
 仓库用三个 submodule 固定依赖。引擎 `soluna/` 跟踪 [hanxi/soluna](https://github.com/hanxi/soluna)
-的 `feature/svg-shape-integration` 分支，`3rd/soluna-vg/` 和 `3rd/soluna-svg/` 分别带有
+的 `pr/file-drop` 分支，`3rd/soluna-vg/` 和 `3rd/soluna-svg/` 分别带有
 libtess2 和 nanosvg。默认检出的是本仓库记录的各个提交。
 
 本地联调时，引擎和 VG 要使用同一份 `extlua/shape_geo.h`。当前 v1 几何头为 12 字节，
@@ -81,7 +81,8 @@ svg 文本 --ext.svg--> path 表 --ext.vg--> 三角形 --soluna.load_shapes--> �
 当前选中的资源保持不变。图标用主题色绘制，其余 SVG 显示各自的填充和描边颜色。
 渐变使用解析器返回的首个色标颜色。
 
-拖放需要在设置里打开 `enable_dragndrop`（`main.game` 和 `test.dl` 都已打开），
+拖放需要打开 `enable_dragndrop`。`main.game` 和 `test.dl` 将 `max_dropped_files` 设为 16，
+支持多文件拖放的引擎会按顺序逐个调用 `files_dropped(path)`。
 `clipboard_size` 决定一次能粘贴多长的文本（这里 64 KB）。Web 与 Android 上没有这两条
 事件，页面会隐藏粘贴/拖放的提示文字。
 
