@@ -80,13 +80,12 @@ RUN ./soluna/bin/luamake-bin/bin/linux/luamake -mode release -compiler emcc \
 
 # ---- wasm 运行时 ----
 FROM engine-source AS runtime
-# 与 soluna 的 CI 同样的顺序：先编一版 native soluna（只为得到 bin/linux/release/lua，
-# emcc 构建跑 lua2c 时要 spawn 它），再跑 -compiler emcc。
-RUN cd soluna && ./bin/luamake-bin/bin/linux/luamake -mode release soluna
+# lua2c 在构建时使用宿主机的 Lua。
+RUN cd soluna && ./bin/luamake-bin/bin/linux/luamake build -mode release lua
+COPY tools/web.lua ./tools/web.lua
 COPY --from=side /src/bin/wasm/playground.wasm /src/bin/wasm/playground.wasm
 RUN cd /src/soluna \
-        && ./bin/luamake-bin/bin/linux/luamake -mode release -compiler emcc \
-        -wasm-side-module ../bin/wasm/playground.wasm
+        && ./bin/luamake-bin/bin/linux/luamake -f ../tools/web.lua -mode release -compiler emcc soluna
 
 # 收集运行时并修 emcc 4.x 胶水里的 setBindGroup（不修浏览器里必崩）
 COPY tools/patch_wasm_glue.sh tools/patch_wasm_glue.sh

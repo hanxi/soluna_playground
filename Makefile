@@ -70,9 +70,11 @@ test: engine playground
 	TEST_KIND=smoke ./$(ENGINE) test.dl
 
 # wasm 运行时、扩展和静态壳（需要 emsdk 的 emcc 在 PATH 里），产物 platform/web/dist
-web-ext: engine
+web-ext:
+	@chmod +x soluna/$(LUAMAKE) soluna/bin/sokol-tools-bin/bin/*/sokol-shdc 2>/dev/null || true
+	cd soluna && ./$(LUAMAKE) build -mode release $(ENGINE_FLAGS) lua
 	./soluna/$(LUAMAKE) -mode release -compiler emcc
-	cd soluna && ./$(LUAMAKE) -mode release -compiler emcc -wasm-side-module ../bin/wasm/playground.wasm
+	cd soluna && ./$(LUAMAKE) -f ../tools/web.lua -mode release -compiler emcc soluna
 	sh tools/patch_wasm_glue.sh soluna/bin/emcc/release/soluna.js
 	$(PYTHON) tools/prepare_web.py --runtime-dir soluna/bin/emcc/release --wasm bin/wasm/playground.wasm
 
