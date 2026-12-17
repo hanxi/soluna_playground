@@ -94,7 +94,7 @@ soluna/                 引擎 submodule（需要 patches/soluna/0006-android-na
 app/main.lua            发布入口：顶栏标签 + 页面缓存 + 输入/触摸路由
 view/ core/ material/   UI 组件、布局、图标与圆角材质
 test/feature/           三个 demo 页面（test_*.lua 是 smoke/feature 用例，不进发布包）
-platform/branding/      应用图标（icon.svg 手绘矢量 + icon-192/512.png + icon.ico）
+platform/branding/      应用图标（icon.svg 矢量源稿 + icon-192/512.png + icon.ico）
 platform/web/           纯静态 Web 试玩壳（index.html / main.js / style.css / _headers / serve-offline.py）
 platform/android/       CMake + NativeActivity host + build.sh，NativeActivity 壳
 patches/soluna/         引擎本地补丁（Android 原生构建）
@@ -127,8 +127,8 @@ Nightly 工作流（`.github/workflows/nightly.yml`）每天北京时间 08:17 �
 
 ## 应用图标
 
-`platform/branding/icon.svg` 以手绘矢量复刻 [cloudwu/soluna 讨论区 #61](https://github.com/cloudwu/soluna/discussions/61)
-里 yuchanns 的银色方案（深海军蓝圆盘 + 银色月亮 + 银色鹰头/浪形剪影），再栅格化为
+`platform/branding/icon.svg` 采用 Soluna Android 示例的 `launcher_icon.svg`，原设计来自
+[yuchanns 在讨论区 #61 发布的图标](https://github.com/cloudwu/soluna/discussions/61)。源稿栅格化为
 `icon-192.png` / `icon-512.png` / `icon.ico` 分发给各平台；桌面窗口图标由 `app/main.lua`
 用 `soluna.set_icon` 设置，Android 用 `icon-512.png` 生成自适应图标。
 

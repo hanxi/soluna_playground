@@ -15,9 +15,9 @@ make deploy         # 部署已有的 website/dist，缺失时自动构建
 
 ## 应用图标
 
-[图标 SVG 源稿](../platform/branding/icon.svg) 以手绘矢量复刻 soluna 讨论区 #61 中
-yuchanns 的银色方案（深海军蓝圆盘 + 银色月亮 + 银色鹰头/浪形剪影），官网和试玩页直接
-用作 favicon，同目录下的 `icon-192.png` / `icon-512.png` 是栅格化结果：
+[图标 SVG 源稿](../platform/branding/icon.svg) 采用 Soluna Android 示例的 `launcher_icon.svg`，
+原设计来自 [yuchanns 在讨论区 #61 发布的图标](https://github.com/cloudwu/soluna/discussions/61)。
+官网和试玩页直接用作 favicon，同目录下的 `icon-192.png` 和 `icon-512.png` 是栅格化结果。
 
 - 桌面端 `app/main.lua` 用 `icon-192.png` 调 `soluna.set_icon` 设置窗口图标
 - Android 打包时用 `icon-512.png` 生成自适应启动器前景图（`package_release.py android-icon`）
