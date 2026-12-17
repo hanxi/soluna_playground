@@ -1,5 +1,4 @@
 local view = require "core.view"
-local pi = math.pi
 
 local args = ...
 
@@ -54,7 +53,6 @@ return function()
 			end
 		end,
 	}
-	local rotation = open and pi or 0
 	local button_fill = background
 	if pressed() then
 		button_fill = pressed_background
@@ -100,7 +98,7 @@ return function()
 				name = args.icon_right or "chevron_down",
 				size = icon_size,
 				color = 0xff6b7280,
-				rotation = rotation,
+				icon_rotation = open and math.pi or 0,
 			})
 		end)
 

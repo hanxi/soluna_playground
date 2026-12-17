@@ -8,7 +8,8 @@ return function()
 	local name = assert(args.name, "missing icon name")
 	local icon = assert(icons.get(name), "missing icon " .. tostring(name))
 	local color = assert(args.color, "missing icon color")
-	local rotation = args.rotation or 0
+	-- The view already applies rotation to the entire component at its origin.
+	local rotation = args.icon_rotation or 0
 
 	view.canvas({
 		width = "100%",
