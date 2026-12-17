@@ -44,9 +44,9 @@ svg 文本 --ext.svg--> path 表 --ext.vg--> 三角形 --soluna.load_shapes--> �
 - `icon.lua` 是图标集（`icon.init "asset/icons"`），`view/icon.lua` 用 `matshape`
   按 `view.batch:layer` 的缩放绘制，几何保持在 SVG 坐标里。
 - `view/svg_preview.lua` 是预览页：左栏选资源，中间棋盘格舞台上按像素尺寸放大
-  （按钮或鼠标滚轮）。Web 版用 4× MSAA。单采样模式下，引擎支持 `soluna.resize_target`
-  时，舞台和底部缩略图使用离屏超采样。缺少该接口时，预览直接绘制带有 1 物理像素
-  抗锯齿边缘的网格，大尺寸预览会缓存一份更细的网格。
+  （按钮或鼠标滚轮）。单采样模式下，舞台和缩略图分别复用 1568 × 1568 和
+  1568 × 1296 的离屏纹理。缩放只重绘舞台，按预览尺寸使用 8×、4×、3× 或 2× 的线性超采样倍率。
+  多重采样模式或无法创建超采样网格时，预览直接绘制带抗锯齿边缘的网格。
   `svg assets` 分组包含 `asset/svg/` 下的文件和现有的 Soluna 标志。
   [Ghostscript Tiger SVG](https://commons.wikimedia.org/wiki/File:Ghostscript_Tiger.svg)
   的来源和 AGPL-3.0-or-later 许可见 [tiger-license.txt](asset/svg/tiger-license.txt)。

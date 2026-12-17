@@ -4,8 +4,7 @@ local preview = require "test.feature.svg_preview_app"
 
 local M = {}
 
--- Render each size on a separate frame. The first change used to call
--- resize_target unconditionally on engines without that API.
+-- Render each zoom and artwork change on a separate frame.
 function M.app(args)
 	local page = preview(args)
 	local frame = 0

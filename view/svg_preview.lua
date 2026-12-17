@@ -198,10 +198,8 @@ local function draw_mesh(batch, item, size, cx, cy, tint)
 	batch:layer()
 end
 
+local use_coverage = args.controls and (soluna.settings().sample_count or 1) <= 1
 local coverage
-if args.controls and soluna.resize_target and (soluna.settings().sample_count or 1) <= 1 then
-	coverage = require "view.svg_preview_coverage".new(STRIP_SIZES, draw_mesh)
-end
 
 ---@class SvgPreviewRequest
 ---@field item SvgPreviewEntry
@@ -226,9 +224,10 @@ local prepared = view.value(nil)
 local function prepare_mesh(next_request)
 	local item, px = next_request.item, next_request.size
 	local mesh_error
-	if coverage then
+	if use_coverage then
 		local solid, err = svgasset.solid_preview(item, MAX_ZOOM * 2)
 		if solid then
+			coverage = coverage or require "view.svg_preview_coverage".new(STRIP_SIZES, draw_mesh)
 			local stage, strip = coverage.select(solid, px, next_request.stage_color, next_request.strip_color)
 			return { request = next_request, mesh = solid, stage = stage, strip = strip }
 		end
