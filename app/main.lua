@@ -217,26 +217,43 @@ local C = {}
 		end
 	end
 
-	-- Touch devices (android / mobile web): translate the first touch point into
-	-- the mouse events the view runtime clicks with. Sokol prevents the browser
-	-- from synthesizing mouse events after a touch, so these do not double up.
-	function C.touch_begin(x, y)
-		C.mouse_move(x, y)
-		C.mouse_button(0, 1)
-	end
+-- Cancel a pending click once a vertical drag starts on a scrollable page.
+local touch_y
+local dragging = false
 
-	function C.touch_moved(x, y)
+function C.touch_begin(x, y)
+	local cb = current()
+	touch_y = y >= TAB_H and cb and cb.scroll_by and y or nil
+	dragging = false
+	C.mouse_move(x, y)
+	C.mouse_button(0, 1)
+end
+
+function C.touch_moved(x, y)
+	if touch_y and (dragging or math.abs(y - touch_y) > 8) then
+		if not dragging then
+			C.mouse_move(-1, -1)
+			C.mouse_button(0, 0)
+			dragging = true
+		end
+		current().scroll_by(touch_y - y)
+		touch_y = y
+	else
 		C.mouse_move(x, y)
 	end
+end
 
-	function C.touch_end(x, y)
+function C.touch_end(x, y)
+	if not dragging then
 		C.mouse_move(x, y)
 		C.mouse_button(0, 0)
 	end
+	touch_y = nil
+	dragging = false
+end
 
-function C.touch_cancelled(x, y)
-	C.mouse_move(x, y)
-	C.mouse_button(0, 0)
+function C.touch_cancelled()
+	C.touch_end(-1, -1)
 end
 
 return C

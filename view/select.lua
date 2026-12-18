@@ -2,7 +2,6 @@ local view = require "core.view"
 
 local args = ...
 
-local width <const> = args.width or 280
 local row_height <const> = args.row_height or 36
 local text_size <const> = args.text_size or 15
 local icon_size <const> = args.icon_size or 16
@@ -44,6 +43,7 @@ local function selected_label()
 end
 
 return function()
+	local width <const> = args.width or 280
 	local open = args.open == true
 	view.dismissable {
 		enabled = open,

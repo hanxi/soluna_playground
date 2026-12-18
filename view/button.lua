@@ -3,7 +3,6 @@ local view = require "core.view"
 local args = ...
 
 local label <const> = assert(args.label)
-local width <const> = args.width or 120
 local height <const> = args.height or 36
 local text_size <const> = args.text_size or 16
 local background <const> = args.background or 0xffe5e7eb
@@ -24,6 +23,7 @@ view.clickable {
 }
 
 return function()
+	local width <const> = args.width or 120
 	local enabled = args.enabled ~= false
 	local fill = background
 	local color = text_color

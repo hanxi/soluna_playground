@@ -62,7 +62,7 @@ return function()
 		view.text("View Performance Benchmark", {
 			width = "100%",
 			height = 32,
-			size = 24,
+			size = args.width < 400 and 18 or 24,
 			color = TEXT,
 			align = "LV",
 		})
@@ -73,6 +73,9 @@ return function()
 			color = MUTED,
 			align = "LV",
 		})
+		if args.width < 760 then
+			view.box { width = "100%", height = 150 }
+		end
 		view.box {
 			width = "100%",
 			height = 1,

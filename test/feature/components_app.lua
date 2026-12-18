@@ -17,15 +17,10 @@ return function(args)
 	local FRAME_DT <const> = 1 / 60
 	local HUD_W <const> = 180
 	local HUD_H <const> = 24
-	local PAGE_PADDING <const> = 32
-	local CONTENT_WIDTH <const> = 1136
-	local CONTENT_HEIGHT <const> = 654
+	local layout = require "test.feature.showcase_layout"
+	local page = layout(args.width, args.height)
+	local scroll = 0
 	local MUTED <const> = 0xff6b7280
-	---@type { w: number, h: number }
-	local screen = {
-		w = args.width,
-		h = args.height,
-	}
 	local fontid <const> = assert(font.load()).id
 	local stats_text <const> = mattext.block(sfont.cobj(), fontid, 14, MUTED, "RV")
 	local stats_count = -1
@@ -36,9 +31,20 @@ return function(args)
 		height = args.height,
 	})
 
+	function C.scroll_by(delta)
+		scroll = math.min(page.limit, math.max(0, scroll + delta))
+		root.args.scroll = scroll
+	end
+
+	function C.mouse_scroll(y)
+		C.scroll_by(-y * 48)
+	end
+
 	function C.window_resize(w, h)
-		screen.w = w
-		screen.h = h
+		local columns = page.columns
+		page = layout(w, h)
+		if columns ~= page.columns then scroll = 0 end
+		C.scroll_by(0)
 		view:resize(w, h)
 		root.args.width = w
 		root.args.height = h
@@ -60,12 +66,9 @@ return function(args)
 			stats_count = render_count
 			stats_label = stats_text("View renders: " .. tostring(render_count), HUD_W, HUD_H)
 		end
-		local content_width = math.min(math.max(screen.w - PAGE_PADDING * 2, 0), CONTENT_WIDTH)
-		local content_x = (screen.w - content_width) * 0.5
-		local content_height = math.min(math.max(screen.h - PAGE_PADDING * 2, 0), CONTENT_HEIGHT)
-		local content_y = (screen.h - content_height) * 0.5
-		local x = content_x + content_width - HUD_W
-		batch:add(stats_label, math.max(x, 0), content_y + 7)
+		if page.width >= 520 then
+			batch:add(stats_label, page.x + page.width - HUD_W, page.y + 7 - scroll)
+		end
 	end
 
 	function C.frame()

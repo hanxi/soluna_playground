@@ -3,7 +3,6 @@ local view = require "core.view"
 local args = ...
 
 local items <const> = args.items or {}
-local width <const> = args.width or 800
 local height <const> = args.height or 44
 
 local TEXT <const> = 0xff111827
@@ -19,6 +18,8 @@ local IDLE_TEXT <const> = 0xff374151
 
 return function()
 	local active = args.active
+	local width = args.width or 800
+	local compact = width < 470
 
 	view.box({
 		width = width,
@@ -44,34 +45,37 @@ return function()
 			width = "100%",
 			height = "100%",
 			alignItems = "center",
-			padding = "0 16 0 16",
+			padding = compact and "0 8 0 8" or "0 16 0 16",
 			gap = 8,
 		}, function()
-			view.text("Soluna Playground", {
-				width = 168,
-				height = "100%",
-				size = 16,
-				color = TEXT,
-				align = "LV",
-			})
-			view.box({
-				width = 1,
-				height = 20,
-				background = LINE,
-			})
+			if width >= 660 then
+				view.text("Soluna Playground", {
+					width = 168,
+					height = "100%",
+					size = 16,
+					color = TEXT,
+					align = "LV",
+				})
+				view.box({
+					width = 1,
+					height = 20,
+					background = LINE,
+				})
+			end
 			for i = 1, #items do
 				local item = items[i]
 				local on = item.id == active
 				-- view/button captures its colors at mount time, so the active and
 				-- idle looks need distinct keys to swap the instance out
 				view.mount("view/button", {
-					key = item.id .. (on and ":active" or ":idle"),
+					key = item.id .. (compact and ":short" or "") .. (on and ":active" or ":idle"),
 					label = item.label,
-					icon = item.icon,
-					width = item.width or 132,
-					height = 30,
+					icon = not compact and item.icon or nil,
+					padding = compact and 2 or nil,
+					width = compact and math.max(1, math.floor((width - 32) / #items)) or item.width,
+					height = compact and 36 or 30,
 					radius = 6,
-					text_size = 14,
+					text_size = compact and 12 or 14,
 					icon_size = 14,
 					background = on and ACTIVE_BG or IDLE_BG,
 					hover_background = on and ACTIVE_HOVER or IDLE_HOVER,
@@ -84,6 +88,7 @@ return function()
 					end,
 				})
 			end
+			if width < 840 then return end
 			view.box({
 				flex = 1,
 				height = "100%",

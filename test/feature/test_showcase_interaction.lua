@@ -112,8 +112,31 @@ local function assert_select_closes_after_empty_page_click(args, width)
 	frame(view, batch, FRAME_DT)
 end
 
----@param args table
----@param width number
+local function assert_resized_select(args)
+	local view = view_module.new { w = 1200, h = 800 }
+	local root = view:mount("test/feature/components_showcase", { width = 1200, height = 800 })
+	local layout = require "test.feature.showcase_layout"
+	frame(view, args.batch, FRAME_DT)
+	for _, width in ipairs { 768, 320 } do
+		local height = 524
+		local page = layout(width, height)
+		assert(page.columns == (width == 768 and 2 or 1))
+		view:resize(width, height)
+		root.args.width = width
+		root.args.height = height
+		root.args.scroll = page.limit
+		frame(view, args.batch, FRAME_DT)
+
+		-- The select card sits directly above Composition at these widths.
+		local top = height - page.y - page.composition - page.gap - page.select
+		click(view, args.batch, 50, top + 126)
+		frame(view, args.batch, 0.2)
+		local option = view:click(50, top + 244)
+		assert(option and option.args.value == "large", "scrolled select must follow the resized card")
+		frame(view, args.batch, FRAME_DT)
+	end
+end
+
 function M.run(args)
 	icon.init "asset/icons"
 
@@ -123,6 +146,7 @@ function M.run(args)
 
 	local wide_width = args.width + 400
 	assert_select_large_clickable(args, wide_width)
+	assert_resized_select(args)
 end
 
 return M

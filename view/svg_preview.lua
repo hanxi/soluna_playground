@@ -24,10 +24,7 @@ local ACCENT <const> = 0xff2563eb
 
 -- layout metrics, kept in one place because the zoom ladder has to know the
 -- stage size before the stage itself is rendered
-local PADDING <const> = 24
-local GAP <const> = 16
 local HEADER_H <const> = 40
-local FOOTER_H <const> = 96
 local PICKER_W <const> = 176
 
 local ZOOM_SIZES <const> = { 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768 }
@@ -38,16 +35,26 @@ local TILE <const> = 32
 local tile_light = matquad.quad(TILE, TILE, 0xfffbfdff)
 local tile_dark = matquad.quad(TILE, TILE, GRID)
 
-local function stage_size(width, height)
-	local w = width - PADDING * 2 - PICKER_W - GAP
-	local h = height - PADDING * 2 - HEADER_H - FOOTER_H - GAP * 2
-	return math.max(w, 1), math.max(h, 1)
-end
-
--- largest artwork pixel size that still fits the stage
-local function stage_cap(width, height)
-	local w, h = stage_size(width, height)
-	return math.max(ZOOM_SIZES[1], math.floor(math.min(w, h) * 0.95))
+local function layout()
+	local width, height = args.width or 1200, args.height or 800
+	local compact = width < 600
+	local small = compact or height < 480
+	local padding = small and 12 or 24
+	local gap = small and 8 or 16
+	local footer = height < 360 and 0 or (small and 48 or 96)
+	local w = width - padding * 2
+	local h = height - padding * 2 - HEADER_H - gap
+	if footer > 0 then h = h - footer - gap end
+	if compact then
+		h = h - HEADER_H - gap
+	else
+		w = w - PICKER_W - gap
+	end
+	return {
+		width = width, compact = compact, padding = padding, gap = gap,
+		footer = footer, height = h,
+		cap = math.max(ZOOM_SIZES[1], math.floor(math.min(w, h) * 0.95)),
+	}
 end
 
 local function max_level(cap)
@@ -97,14 +104,10 @@ do
 	end)
 end
 
-local initial_cap = stage_cap(args.width or 1200, args.height or 800)
+local initial_cap = layout().cap
 local level = view.value(max_level(initial_cap))
 local selected = view.value(1)
 local anchor = view.value(1)
-local function select_entry(index)
-	anchor(index)
-	selected(index)
-end
 local input_hint = "Paste SVG text (Ctrl+V or Cmd+V), or drop an SVG file here."
 if platform == "wasm" then
 	input_hint = "Paste SVG text (Ctrl+V or Cmd+V)."
@@ -112,6 +115,12 @@ elseif platform == "android" then
 	input_hint = "Pick an SVG from the list."
 end
 local status = view.value(input_hint)
+
+local function select_entry(index)
+	anchor(index)
+	selected(index)
+	status(input_hint)
+end
 
 -- refreshed on every render, the buttons only need it once they are clicked
 local current_cap = initial_cap
@@ -141,8 +150,8 @@ local function add_input(name, text)
 	item.label = name
 	item.group = "input"
 	entries[#entries + 1] = item
-	status(("%s: %d part(s), %d x %d"):format(name, #item.ids, math.floor(item.width + 0.5), math.floor(item.height + 0.5)))
 	select_entry(#entries)
+	status(("%s: %d part(s), %d x %d"):format(name, #item.ids, math.floor(item.width + 0.5), math.floor(item.height + 0.5)))
 end
 
 -- Keep the displayed page independent of the selected artwork.
@@ -164,9 +173,10 @@ if args.controls then
 		anchor(selected())
 	end
 	args.controls.scroll = function(dy, x, y)
-		local top = PADDING + HEADER_H + GAP
-		local bottom = (args.height or 800) - PADDING - FOOTER_H - GAP
-		if x and y and x >= PADDING and x < PADDING + PICKER_W and y >= top and y < bottom then
+		local page = layout()
+		local top = page.padding + HEADER_H + page.gap
+		if not page.compact and x and y and x >= page.padding and x < page.padding + PICKER_W
+			and y >= top and y < top + page.height then
 			if dy > 0 then
 				previous_page()
 			elseif dy < 0 then
@@ -182,19 +192,17 @@ end
 local gradients = require "view.svg_gradient".new()
 
 local function draw_checkerboard(width, height)
-	local y = 0
-	local row = 0
-	while y < height do
-		local x = row % 2 == 0 and 0 or TILE
-		while x < width do
-			view.batch:add(tile_light, x, y)
-			if x + TILE < width then
-				view.batch:add(tile_dark, x + TILE, y)
+	for y = 0, height - 1, TILE do
+		local light = y % (TILE * 2) == 0
+		for x = 0, width - 1, TILE do
+			local tile = light and tile_light or tile_dark
+			if x + TILE > width or y + TILE > height then
+				tile = matquad.quad(math.min(TILE, width - x), math.min(TILE, height - y),
+					light and 0xfffbfdff or GRID)
 			end
-			x = x + TILE * 2
+			view.batch:add(tile, x, y)
+			light = not light
 		end
-		y = y + TILE
-		row = row + 1
 	end
 end
 
@@ -285,9 +293,9 @@ end
 return function()
 	local selection = selected()
 	local item = entries[selection]
-	local _, height = stage_size(args.width or 1200, args.height or 800)
-	list = picker.layout(entries, height, anchor())
-	local cap = stage_cap(args.width or 1200, args.height or 800)
+	local page = layout()
+	list = picker.layout(entries, page.height, anchor())
+	local cap = page.cap
 	current_cap = cap
 	local index = math.min(level(), max_level(cap))
 	local px = ZOOM_SIZES[index]
@@ -312,8 +320,8 @@ return function()
 		width = "100%",
 		height = "100%",
 		background = PAGE_BG,
-		padding = PADDING,
-		gap = GAP,
+		padding = page.padding,
+		gap = page.gap,
 	}, function()
 		-- header
 		view.hbox({
@@ -322,19 +330,18 @@ return function()
 			gap = 12,
 			alignItems = "center",
 		}, function()
-			view.text("SVG resources", {
-				flex = 1,
-				height = "100%",
-				size = 26,
-				color = TEXT,
-				align = "LV",
-			})
-			view.text(("%s  %.0f x %.0f  %d px"):format(item.label, item.width, item.height, px), {
-				width = 320,
-				height = "100%",
-				size = 15,
-				color = ACCENT,
-				align = "RV",
+			if page.width >= 800 then
+				view.text("SVG resources", {
+					flex = 1, height = "100%", size = 26, color = TEXT, align = "LV",
+				})
+			end
+			local detail = page.compact and ("%d px"):format(px)
+				or ("%s  %.0f x %.0f  %d px"):format(item.label, item.width, item.height, px)
+			view.text(detail, {
+				width = page.width >= 800 and 320 or nil,
+				flex = page.width < 800 and 1 or nil,
+				height = "100%", size = 15, color = ACCENT,
+				align = page.width >= 800 and "RV" or "LV",
 			})
 			view.mount("view/button", {
 				label = "-",
@@ -369,64 +376,84 @@ return function()
 			})
 		end)
 
+		if page.compact then
+			view.hbox({ width = "100%", height = HEADER_H, gap = page.gap }, function()
+				view.mount("view/button", {
+					key = "prev-item", label = "<", width = 44, height = HEADER_H,
+					enabled = selection > 1,
+					on_click = function() select_entry(selection - 1) end,
+				})
+				view.text(("%d/%d   %s"):format(selection, #entries, item.label), {
+					flex = 1, height = "100%", size = 15, color = TEXT, align = "CV",
+				})
+				view.mount("view/button", {
+					key = "next-item", label = ">", width = 44, height = HEADER_H,
+					enabled = selection < #entries,
+					on_click = function() select_entry(selection + 1) end,
+				})
+			end)
+		end
+
 		-- pickers + stage
 		view.hbox({
 			width = "100%",
 			flex = 1,
-			gap = GAP,
+			gap = page.gap,
 		}, function()
-			view.vbox({
-				width = PICKER_W,
-				height = "100%",
-				gap = picker.gap,
-			}, function()
-				if list.navigation then
-					view.hbox({ width = "100%", height = picker.navigation, gap = picker.gap, alignItems = "center" }, function()
+			if not page.compact then
+				view.vbox({
+					width = PICKER_W,
+					height = "100%",
+					gap = picker.gap,
+				}, function()
+					if list.navigation then
+						view.hbox({ width = "100%", height = picker.navigation, gap = picker.gap, alignItems = "center" }, function()
+							view.mount("view/button", {
+								key = "previous", label = "<", width = 40, height = picker.navigation,
+								enabled = list.previous ~= nil, on_click = previous_page,
+							})
+							view.text(("%d / %d"):format(list.page, list.count), {
+								flex = 1, height = "100%", size = 14, color = MUTED, align = "CV",
+							})
+							view.mount("view/button", {
+								key = "next", label = ">", width = 40, height = picker.navigation,
+								enabled = list.next ~= nil, on_click = next_page,
+							})
+						end)
+					end
+					local group
+					for i = list.first, list.last do
+						local entry = entries[i]
+						if list.captions and entry.group ~= group then
+							group = entry.group
+							view.text(group, {
+								width = "100%",
+								height = picker.heading,
+								size = 12,
+								color = MUTED,
+								align = "LV",
+							})
+						end
+						local active = i == selection
 						view.mount("view/button", {
-							key = "previous", label = "<", width = 40, height = picker.navigation,
-							enabled = list.previous ~= nil, on_click = previous_page,
-						})
-						view.text(("%d / %d"):format(list.page, list.count), {
-							flex = 1, height = "100%", size = 14, color = MUTED, align = "CV",
-						})
-						view.mount("view/button", {
-							key = "next", label = ">", width = 40, height = picker.navigation,
-							enabled = list.next ~= nil, on_click = next_page,
-						})
-					end)
-				end
-				local group
-				for i = list.first, list.last do
-					local entry = entries[i]
-					if list.captions and entry.group ~= group then
-						group = entry.group
-						view.text(group, {
+							-- Buttons capture their colors when mounted.
+							key = entry.key .. (active and ":active" or ":idle"),
+							label = entry.label,
+							icon = entry.icon_name,
+							icon_size = 18,
 							width = "100%",
-							height = picker.heading,
-							size = 12,
-							color = MUTED,
-							align = "LV",
+							height = picker.row,
+							background = active and 0xffdbeafe or 0xffffffff,
+							hover_background = 0xffeff6ff,
+							pressed_background = 0xffbfdbfe,
+							text_color = active and ACCENT or TEXT,
+							on_click = function()
+								select_entry(i)
+							end,
 						})
 					end
-					local active = i == selection
-					view.mount("view/button", {
-						-- Buttons capture their colors when mounted.
-						key = entry.key .. (active and ":active" or ":idle"),
-						label = entry.label,
-						icon = entry.icon_name,
-						icon_size = 18,
-						width = "100%",
-						height = picker.row,
-						background = active and 0xffdbeafe or 0xffffffff,
-						hover_background = 0xffeff6ff,
-						pressed_background = 0xffbfdbfe,
-						text_color = active and ACCENT or TEXT,
-						on_click = function()
-							select_entry(i)
-						end,
-					})
-				end
-			end)
+				end)
+			end
 			view.box({
 				flex = 1,
 				height = "100%",
@@ -459,15 +486,27 @@ return function()
 			end)
 		end)
 
+		if page.footer == 0 then return end
 		-- the same artwork at fixed sizes
 		view.hbox({
 			width = "100%",
-			height = FOOTER_H,
-			gap = 20,
+			height = page.footer,
+			justify = page.compact and "center" or nil,
+			gap = page.gap,
 			alignItems = "center",
 		}, function()
+			if page.compact and (mesh_error or status() ~= input_hint) then
+				view.text(mesh_error or status(), {
+					width = "100%", height = "100%", size = 14, color = ACCENT, align = "LV",
+				})
+				return
+			end
+			local available = page.width - page.padding * 2
+			if not page.compact then available = available - 300 end
 			for i = 1, #STRIP_SIZES do
 				local size = STRIP_SIZES[i]
+				if size > page.footer or size > available then break end
+				available = available - size - page.gap
 				view.canvas({
 					key = size,
 					width = size,
@@ -483,6 +522,7 @@ return function()
 						end
 				end)
 			end
+			if page.compact then return end
 			view.vbox({
 				flex = 1,
 				height = "100%",
@@ -502,6 +542,7 @@ return function()
 					color = MUTED,
 					align = "LV",
 				})
+				if page.footer < 66 then return end
 				view.text(platform == "android" and "Zoom with the buttons." or "Zoom with the buttons or the mouse wheel.", {
 					width = "100%",
 					height = 22,

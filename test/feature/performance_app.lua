@@ -65,6 +65,7 @@ return function(args)
 	end
 
 	local function draw_hud(update_ms, draw_ms, changed, render_delta, render_total)
+		local width = math.min(HUD_W, math.max(HUD_PADDING * 2 + 1, screen.w - 32))
 		local text = table.concat({
 			"View performance",
 			"rows: " .. tostring(ROWS),
@@ -76,17 +77,18 @@ return function(args)
 		}, "\n")
 		if text ~= hud_source then
 			hud_source = text
-			hud_label = hud_text(text, HUD_W - HUD_PADDING * 2, HUD_H - HUD_PADDING * 2)
+			hud_label = hud_text(text, width - HUD_PADDING * 2, HUD_H - HUD_PADDING * 2)
 		end
-		local x = math.max(screen.w - HUD_W - 16, 0)
-		local y = 16
-		batch:add(matquad.quad(HUD_W, HUD_H, HUD_BG), x, y)
+		local x = screen.w < 760 and 16 or screen.w - width - 16
+		local y = screen.w < 760 and 94 or 16
+		batch:add(matquad.quad(width, HUD_H, HUD_BG), x, y)
 		batch:add(hud_label, x + HUD_PADDING, y + HUD_PADDING)
 	end
 
 	local C = {}
 
 	function C.window_resize(w, h)
+		hud_source = nil
 		screen.w = w
 		screen.h = h
 		view:resize(w, h)
