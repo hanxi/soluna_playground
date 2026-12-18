@@ -48,6 +48,9 @@ return function(args)
 		view:resize(w, h)
 		root.args.width = w
 		root.args.height = h
+		if controls.show_selected then
+			controls.show_selected()
+		end
 	end
 
 	function callback.mouse_move(x, y)
@@ -60,24 +63,41 @@ return function(args)
 
 	function callback.mouse_scroll(y, _)
 		if controls.scroll then
-			controls.scroll(y)
+			controls.scroll(y, view.pointer_x, view.pointer_y)
 		end
 	end
 
-	-- Ctrl+V / Cmd+V: the svg text is already in the event
+	-- Loading a shape can yield to the render service. Keep the current batch
+	-- at the head while later drops and pastes append to the same queue.
+	local pending = {}
+	local function enqueue(input)
+		pending[#pending + 1] = input
+		if #pending > 1 then
+			return
+		end
+		for _, source in ipairs(pending) do
+			if type(source) == "string" then
+				controls.add_svg("clipboard", source)
+			else
+				for _, path in ipairs(source) do
+					local ok, text = pcall(file.load, path)
+					controls.add_svg(basename(path), ok and text or nil)
+				end
+			end
+		end
+		pending = {}
+	end
+
 	function callback.clipboard_pasted(text)
 		if controls.add_svg and type(text) == "string" and #text > 0 then
-			controls.add_svg("clipboard", text)
+			enqueue(text)
 		end
 	end
 
 	function callback.files_dropped(files)
 		-- Browsers report only filenames, not readable local paths.
-		if soluna.platform == "wasm" or not controls.add_svg then
-			return
-		end
-		for _, path in ipairs(files) do
-			controls.add_svg(basename(path), file.load(path))
+		if soluna.platform ~= "wasm" and controls.add_svg then
+			enqueue(files)
 		end
 	end
 

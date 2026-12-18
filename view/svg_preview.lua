@@ -1,13 +1,13 @@
 -- SVG inspector: use the icon mesh for the size strip and a finer mesh when
 -- the stage zooms beyond icon sizes.
 --
--- Two groups are listed: the ui icon set (asset/icons) and any extra vector
--- resource dropped into asset/svg.
+-- The picker lists built-in icons and SVG assets, followed by imported artwork.
 
 local view = require "core.view"
 local soluna = require "soluna"
 local icon = require "icon"
 local svgasset = require "svgasset"
+local picker = require "view.svg_picker"
 local matquad = require "soluna.material.quad"
 local matshape = require "soluna.material.shape"
 
@@ -60,16 +60,13 @@ local function max_level(cap)
 	return index
 end
 
--- tag:name -> item, plus the order the pickers list them in
 ---@class SvgPreviewEntry: SvgAsset
 ---@field key string
 ---@field label string
 ---@field group string
 ---@field icon_name string?
 
----@type table<string, SvgPreviewEntry?>
-local catalog = {}
----@type string[]
+---@type SvgPreviewEntry[]
 local entries = {}
 
 local function add_group(tag, title, names, get)
@@ -82,8 +79,7 @@ local function add_group(tag, title, names, get)
 		item.group = title
 		-- only the icon set is guaranteed to be a square 24px glyph
 		item.icon_name = tag == "icon" and name or nil
-		catalog[item.key] = item
-		entries[#entries + 1] = item.key
+		entries[#entries + 1] = item
 	end
 end
 
@@ -103,7 +99,12 @@ end
 
 local initial_cap = stage_cap(args.width or 1200, args.height or 800)
 local level = view.value(max_level(initial_cap))
-local selected = view.value(entries[1])
+local selected = view.value(1)
+local anchor = view.value(1)
+local function select_entry(index)
+	anchor(index)
+	selected(index)
+end
 local input_hint = "Paste SVG text (Ctrl+V or Cmd+V), or drop an SVG file here."
 if platform == "wasm" then
 	input_hint = "Paste SVG text (Ctrl+V or Cmd+V)."
@@ -115,16 +116,10 @@ local status = view.value(input_hint)
 -- refreshed on every render, the buttons only need it once they are clicked
 local current_cap = initial_cap
 
-local function set_level(index)
+local function zoom_by(delta)
 	local limit = max_level(current_cap)
-	if index < 1 then
-		index = 1
-	elseif index > limit then
-		index = limit
-	end
-	if index ~= level() then
-		level(index)
-	end
+	local displayed = math.min(level(), limit)
+	level(math.max(1, math.min(displayed + delta, limit)))
 end
 
 local input_n = 0
@@ -145,16 +140,41 @@ local function add_input(name, text)
 	item.key = "input:" .. input_n
 	item.label = name
 	item.group = "input"
-	catalog[item.key] = item
-	entries[#entries + 1] = item.key
+	entries[#entries + 1] = item
 	status(("%s: %d part(s), %d x %d"):format(name, #item.ids, math.floor(item.width + 0.5), math.floor(item.height + 0.5)))
-	selected(item.key)
+	select_entry(#entries)
 end
 
--- the owner of the zoom state is this component, the app only forwards intent
+-- Keep the displayed page independent of the selected artwork.
+local list
+local function previous_page()
+	if list and list.previous then
+		anchor(list.previous)
+	end
+end
+
+local function next_page()
+	if list and list.next then
+		anchor(list.next)
+	end
+end
+
 if args.controls then
-	args.controls.scroll = function(dy)
-		set_level(level() + (dy > 0 and 1 or -1))
+	args.controls.show_selected = function()
+		anchor(selected())
+	end
+	args.controls.scroll = function(dy, x, y)
+		local top = PADDING + HEADER_H + GAP
+		local bottom = (args.height or 800) - PADDING - FOOTER_H - GAP
+		if x and y and x >= PADDING and x < PADDING + PICKER_W and y >= top and y < bottom then
+			if dy > 0 then
+				previous_page()
+			elseif dy < 0 then
+				next_page()
+			end
+		elseif dy ~= 0 then
+			zoom_by(dy > 0 and 1 or -1)
+		end
 	end
 	args.controls.add_svg = add_input
 end
@@ -263,8 +283,10 @@ if args.controls then
 end
 
 return function()
-	local key = selected()
-	local item = assert(catalog[key], "missing svg asset " .. tostring(key))
+	local selection = selected()
+	local item = entries[selection]
+	local _, height = stage_size(args.width or 1200, args.height or 800)
+	list = picker.layout(entries, height, anchor())
 	local cap = stage_cap(args.width or 1200, args.height or 800)
 	current_cap = cap
 	local index = math.min(level(), max_level(cap))
@@ -320,7 +342,7 @@ return function()
 				height = 34,
 				text_size = 18,
 				on_click = function()
-					set_level(level() - 1)
+					zoom_by(-1)
 				end,
 			})
 			view.mount("view/button", {
@@ -329,7 +351,7 @@ return function()
 				height = 34,
 				text_size = 15,
 				on_click = function()
-					set_level(max_level(current_cap))
+					level(max_level(current_cap))
 				end,
 			})
 			view.mount("view/button", {
@@ -342,7 +364,7 @@ return function()
 				pressed_background = 0xff1e40af,
 				text_color = 0xffffffff,
 				on_click = function()
-					set_level(level() + 1)
+					zoom_by(1)
 				end,
 			})
 		end)
@@ -356,22 +378,37 @@ return function()
 			view.vbox({
 				width = PICKER_W,
 				height = "100%",
-				gap = 6,
+				gap = picker.gap,
 			}, function()
+				if list.navigation then
+					view.hbox({ width = "100%", height = picker.navigation, gap = picker.gap, alignItems = "center" }, function()
+						view.mount("view/button", {
+							key = "previous", label = "<", width = 40, height = picker.navigation,
+							enabled = list.previous ~= nil, on_click = previous_page,
+						})
+						view.text(("%d / %d"):format(list.page, list.count), {
+							flex = 1, height = "100%", size = 14, color = MUTED, align = "CV",
+						})
+						view.mount("view/button", {
+							key = "next", label = ">", width = 40, height = picker.navigation,
+							enabled = list.next ~= nil, on_click = next_page,
+						})
+					end)
+				end
 				local group
-				for i = 1, #entries do
-					local entry = assert(catalog[entries[i]])
-					if entry.group ~= group then
+				for i = list.first, list.last do
+					local entry = entries[i]
+					if list.captions and entry.group ~= group then
 						group = entry.group
 						view.text(group, {
 							width = "100%",
-							height = 18,
+							height = picker.heading,
 							size = 12,
 							color = MUTED,
 							align = "LV",
 						})
 					end
-					local active = entry.key == key
+					local active = i == selection
 					view.mount("view/button", {
 						-- Buttons capture their colors when mounted.
 						key = entry.key .. (active and ":active" or ":idle"),
@@ -379,13 +416,13 @@ return function()
 						icon = entry.icon_name,
 						icon_size = 18,
 						width = "100%",
-						height = 36,
+						height = picker.row,
 						background = active and 0xffdbeafe or 0xffffffff,
 						hover_background = 0xffeff6ff,
 						pressed_background = 0xffbfdbfe,
 						text_color = active and ACCENT or TEXT,
 						on_click = function()
-							selected(entry.key)
+							select_entry(i)
 						end,
 					})
 				end
