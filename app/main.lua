@@ -219,11 +219,14 @@ local C = {}
 
 -- Cancel a pending click once a vertical drag starts on a scrollable page.
 local touch_y
+local touch_scrollbar
 local dragging = false
 
 function C.touch_begin(x, y)
 	local cb = current()
-	touch_y = y >= TAB_H and cb and cb.scroll_by and y or nil
+	local page_y = y - TAB_H
+	touch_scrollbar = cb and cb.scrollbar_at and cb.scrollbar_at(x, page_y)
+	touch_y = page_y >= 0 and cb and cb.scroll_by and not touch_scrollbar and y or nil
 	dragging = false
 	C.mouse_move(x, y)
 	C.mouse_button(0, 1)
@@ -249,11 +252,17 @@ function C.touch_end(x, y)
 		C.mouse_button(0, 0)
 	end
 	touch_y = nil
+	touch_scrollbar = nil
 	dragging = false
 end
 
 function C.touch_cancelled()
-	C.touch_end(-1, -1)
+	if touch_scrollbar then
+		C.mouse_button(0, 0)
+		touch_scrollbar = nil
+	else
+		C.touch_end(-1, -1)
+	end
 end
 
 return C

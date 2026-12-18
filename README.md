@@ -31,7 +31,7 @@ TEST_KIND=feature TEST_NAME=svg_zoom ./soluna/bin/linux/release/soluna test.dl
 **Performance**（`test/feature/performance_root.lua`），三个页面按需创建并缓存。
 `test.dl` 保留给原来的 `TEST_KIND` / `TEST_NAME` 无头用例，不受发布入口影响。
 
-组件页随窗口宽度切换一至三列。内容超出窗口时，可用鼠标滚轮或上下滑动浏览。
+组件页随窗口宽度切换一至三列。内容超出窗口时，可用鼠标滚轮、上下滑动或拖动右侧滚动条浏览。
 窄屏下 SVG 预览用顶部左右箭头切换资源，性能页将统计面板移到标题下方。
 
 ## SVG 图标与矢量预览

@@ -62,6 +62,40 @@ function writeFiles(FS, files) {
   }
 }
 
+const wheelStepPixels = 48
+let wheelX = 0
+let wheelY = 0
+
+// The runtime truncates fractional wheel steps before sending them to Lua.
+// Accumulate pixel-mode events until the canvas can receive a whole step.
+function accumulateWheelSteps(event) {
+  if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) {
+    return
+  }
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  wheelX += event.deltaX
+  wheelY += event.deltaY
+  const stepX = Math.trunc(wheelX / wheelStepPixels)
+  const stepY = Math.trunc(wheelY / wheelStepPixels)
+  wheelX -= stepX * wheelStepPixels
+  wheelY -= stepY * wheelStepPixels
+  if (stepX === 0 && stepY === 0) {
+    return
+  }
+  canvas.dispatchEvent(new WheelEvent('wheel', {
+    deltaMode: WheelEvent.DOM_DELTA_LINE,
+    deltaX: stepX,
+    deltaY: stepY,
+    clientX: event.clientX,
+    clientY: event.clientY,
+    altKey: event.altKey,
+    ctrlKey: event.ctrlKey,
+    metaKey: event.metaKey,
+    shiftKey: event.shiftKey,
+  }))
+}
+
 async function fetchBuffer(url, label) {
   const response = await fetch(url)
   if (!response.ok) {
@@ -105,6 +139,7 @@ async function main() {
 
   canvas.tabIndex = 0
   canvas.addEventListener('pointerdown', () => canvas.focus())
+  canvas.addEventListener('wheel', accumulateWheelSteps, { capture: true, passive: false })
 
   await createApp({
     arguments: ['main.game', 'cpath=/bin/wasm/?.wasm'],
