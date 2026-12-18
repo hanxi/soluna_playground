@@ -79,7 +79,7 @@ return function(args)
 			if type(source) == "string" then
 				controls.add_svg("clipboard", source)
 			else
-				for _, path in ipairs(source) do
+				for path in source do
 					local ok, text = pcall(file.load, path)
 					controls.add_svg(basename(path), ok and text or nil)
 				end
@@ -97,7 +97,7 @@ return function(args)
 	function callback.files_dropped(files)
 		-- Browsers report only filenames, not readable local paths.
 		if soluna.platform ~= "wasm" and controls.add_svg then
-			enqueue(files)
+			enqueue(files:gmatch("[^|]+"))
 		end
 	end
 

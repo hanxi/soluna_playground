@@ -1,7 +1,6 @@
 [submodule "soluna"]
 	path = soluna
-	url = https://github.com/hanxi/soluna
-	branch = pr/file-drop
+	url = https://github.com/cloudwu/soluna
 [submodule "3rd/soluna-vg"]
 	path = 3rd/soluna-vg
 	url = https://github.com/hanxi/soluna-vg

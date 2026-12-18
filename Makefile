@@ -37,7 +37,7 @@ WEB_ARGS ?=
 setup:
 	git submodule update --init --recursive
 
-# 引擎本地补丁：按名字顺序幂等应用到 soluna/ 子模块（打得上的才打）。
+# 仅 Android 构建需要向引擎子模块应用补丁。
 engine-patches:
 	@for p in $(SOLUNA_PATCHES); do \
 		abs="$(CURDIR)/$$p"; \
@@ -52,7 +52,7 @@ engine-patches:
 		fi; \
 	done
 
-engine: engine-patches
+engine:
 	@chmod +x soluna/$(LUAMAKE) soluna/bin/sokol-tools-bin/bin/*/sokol-shdc 2>/dev/null || true
 	cd soluna && ./$(LUAMAKE) -mode release $(ENGINE_FLAGS) soluna
 

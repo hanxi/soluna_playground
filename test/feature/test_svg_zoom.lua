@@ -22,6 +22,8 @@ function M.app(args)
 			elseif frame == 6 then
 				page.clipboard_pasted(assert(file.load "platform/branding/icon.svg"))
 			elseif frame == 7 then
+				page.files_dropped("asset/svg/gradient.svg|platform/branding/icon.svg")
+			elseif frame == 8 then
 				app.quit()
 				return
 			end

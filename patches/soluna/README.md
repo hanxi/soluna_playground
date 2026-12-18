@@ -1,6 +1,6 @@
 # soluna 本地补丁
 
-引擎固定为 submodule `soluna/`（`pr/file-drop`）。
+引擎子模块 `soluna/` 固定到 [cloudwu/soluna](https://github.com/cloudwu/soluna) 的提交。桌面和 Web 构建直接使用上游源码。
 
 ## `0006-android-native`
 

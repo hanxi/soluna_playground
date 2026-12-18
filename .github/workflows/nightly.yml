@@ -126,16 +126,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y make ninja-build libgl1-mesa-dev libglu1-mesa-dev libx11-dev \
             libxrandr-dev libxi-dev libxxf86vm-dev libxcursor-dev libasound2-dev libfontconfig1-dev xvfb xauth
-      - uses: msys2/setup-msys2@v2
-        if: runner.os == 'Windows'
-        with:
-          msystem: UCRT64
-          path-type: inherit
-          install: make
-      - name: Apply engine patches on Windows
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
-        run: make engine-patches
       - name: Build Soluna with MSVC
         if: runner.os == 'Windows'
         shell: pwsh
@@ -153,7 +143,6 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          make engine-patches
           make engine playground
           python tools/package_release.py desktop '${{ matrix.platform }}' "$RUNNER_TEMP/$PACKAGE"
       - name: Start the packaged Linux game
